@@ -84,7 +84,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="signupPhone">شماره تماس والد / سرپرست</label>
+                        <label for="signupPhone">شماره تماس والدین (پدر یا مادر)</label>
                         <input type="tel" id="signupPhone" placeholder="09xxxxxxxxx" maxlength="20" autocomplete="tel" dir="ltr" required>
                     </div>
 
@@ -165,12 +165,112 @@
                         ورود به حساب
                     </button>
 
+                    <p class="form-switch-text" style="margin-top: 10px;">
+                        رمز عبور خود را فراموش کرده‌اید؟
+                        <button type="button" id="forgotPassBtn">
+                            بازیابی امن با پیامک
+                        </button>
+                    </p>
+
                     <p class="form-message" id="loginMessage" aria-live="polite"></p>
 
                     <p class="form-switch-text">
                         هنوز حساب ندارید؟
                         <button type="button" data-switch="signup">
                             ثبت‌ نام کنید
+                        </button>
+                    </p>
+
+                </form>
+
+                <!-- Password Reset Form (SMS OTP) -->
+                <form id="resetForm" class="auth-form hidden">
+
+                    <div class="form-heading">
+                        <h1>بازیابی امن رمز عبور</h1>
+                        <p>کد تأیید ۶ رقمی به شماره موبایل والدین (ثبت‌شده در حساب) پیامک می‌شود</p>
+                    </div>
+
+                    <div id="resetStep1">
+                        <div class="form-group">
+                            <label for="resetUsername">نام کاربری</label>
+                            <input
+                                type="text"
+                                id="resetUsername"
+                                placeholder="نام کاربری خود را وارد کنید"
+                                autocomplete="username"
+                                dir="ltr"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="resetPhone">شماره موبایل ثبت‌شده (والدین)</label>
+                            <input
+                                type="tel"
+                                id="resetPhone"
+                                placeholder="09xxxxxxxxx"
+                                maxlength="20"
+                                autocomplete="tel"
+                                dir="ltr"
+                                required
+                            >
+                        </div>
+
+                        <button type="button" id="sendOtpBtn" class="submit-button">
+                            ارسال کد تأیید پیامکی
+                        </button>
+                    </div>
+
+                    <div id="resetStep2" class="hidden">
+                        <div class="form-group">
+                            <label for="resetOtp">کد تأیید ۶ رقمی پیامک‌شده</label>
+                            <input
+                                type="text"
+                                id="resetOtp"
+                                placeholder="123456"
+                                maxlength="6"
+                                inputmode="numeric"
+                                autocomplete="one-time-code"
+                                dir="ltr"
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="resetNewPassword">رمز عبور جدید</label>
+                            <input
+                                type="password"
+                                id="resetNewPassword"
+                                placeholder="حداقل ۸ کاراکتر شامل حرف و عدد"
+                                minlength="8"
+                                autocomplete="new-password"
+                                dir="ltr"
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="resetConfirmPassword">تکرار رمز عبور جدید</label>
+                            <input
+                                type="password"
+                                id="resetConfirmPassword"
+                                placeholder="رمز عبور جدید را دوباره وارد کنید"
+                                minlength="8"
+                                autocomplete="new-password"
+                                dir="ltr"
+                            >
+                        </div>
+
+                        <button type="submit" id="confirmResetBtn" class="submit-button">
+                            تأیید کد و ثبت رمز عبور جدید
+                        </button>
+                    </div>
+
+                    <p class="form-message" id="resetMessage" aria-live="polite"></p>
+
+                    <p class="form-switch-text">
+                        رمز خود را به یاد آوردید؟
+                        <button type="button" data-switch="login">
+                            بازگشت به ورود
                         </button>
                     </p>
 

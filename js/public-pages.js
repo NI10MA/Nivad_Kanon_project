@@ -1,9 +1,9 @@
 /* منطق صفحات عمومی:
    - فهرست دوره‌ها (courses.html)
    - جزئیات دوره (course-detail.html)
-   - ثبت‌نام دوره‌ها (course-register.html) با انتقال خودکار اطلاعات دانش‌آموز به لیست حضور و غیاب کلاس در پنل مدیریت
-   - رزرو خوابگاه (accommodation.html)
-   - رزرو سالن (hall-booking.html)
+   - ثبت‌نام دوره‌ها (course-register.html) با شماره تماس والدین و انتقال خودکار به لیست حضور و غیاب
+   - رزرو خوابگاه (accommodation.html) با تعهد قرارداد، درخواست تخفیف، تقویم شمسی و بررسی تداخل همزمان
+   - رزرو سالن (hall-booking.html) از جمله سالن ورزشی با تعهد قرارداد، درخواست تخفیف، تقویم شمسی و بررسی تداخل همزمان
 */
 (() => {
   "use strict";
@@ -12,6 +12,18 @@
   const fa = n => new Intl.NumberFormat("fa-IR").format(Number(n || 0));
   const esc = value =>
     String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+  function normalizeDigits(val) {
+    return String(val ?? "")
+      .replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+      .replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+      .trim();
+  }
+
+  function isValidMobile(val) {
+    const clean = normalizeDigits(val).replace(/[\s\-]/g, "");
+    return /^09\d{9}$/.test(clean);
+  }
 
   const icons = {
     "قرآن": "fa-book-quran",
@@ -97,7 +109,6 @@
             link.innerHTML = `<i class="fa-regular fa-user"></i><span>پنل کاربری (${esc(name)})</span>`;
           }
         }
-        // پیش‌پر کردن فیلدهای فرم فقط برای کاربران عادی (دانش‌آموزان) تا ادمین هنگام تست فرم دچار تداخل نشود
         if (u.role !== "admin") {
           ["#enrFullName", "#stayFullName", "#hallFullName"].forEach(sel => {
             const el = $(sel);
@@ -284,9 +295,10 @@
       const mode = c.delivery_mode === "online" ? "آنلاین" : "حضوری";
       const cat = c.category === "sports" ? "ورزشی" : "آموزشی";
       const rem = Math.max(0, Number(c.capacity) - Number(c.enrolled));
+      const feePart = c.fee > 0 ? ` · شهریه: <strong>${fa(c.fee)} تومان</strong>` : "";
       preview.innerHTML = `
         <strong>دوره انتخابی: ${esc(c.title)}</strong><br>
-        دسته: ${cat} (${mode}) · سطح: ${esc(c.level || "همه سطوح")}<br>
+        دسته: ${cat} (${mode}) · سطح: ${esc(c.level || "همه سطوح")}${feePart}<br>
         مربی: ${esc(c.instructor || "اعلام از سوی کانون")} · ظرفیت خالی: <strong>${fa(rem)} از ${fa(c.capacity)} نفر</strong>
       `;
     };
@@ -314,6 +326,11 @@
         msg.className = "form-feedback error";
         return;
       }
+      if (!isValidMobile(d.phone)) {
+        msg.textContent = "شماره تماس والدین (پدر یا مادر) باید ۱۱ رقم معتبر و با 09 شروع شود.";
+        msg.className = "form-feedback error";
+        return;
+      }
 
       btn.disabled = true;
       msg.textContent = "";
@@ -325,8 +342,8 @@
           body: JSON.stringify({
             course: Number(chosenCourseId),
             full_name: d.full_name,
-            national_code: d.national_code,
-            phone: d.phone,
+            national_code: normalizeDigits(d.national_code),
+            phone: normalizeDigits(d.phone),
             grade: d.grade,
             school_name: d.school_name,
             note: d.note,
@@ -354,10 +371,28 @@
   function setMinDates() {
     const today = new Date();
     const local = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    document.querySelectorAll('input[type="date"]').forEach(x => {
-      x.min = local;
-      if (!x.value && x.name === "booking_date") x.value = local;
+    document.querySelectorAll('input[type="date"], input[data-jalali]').forEach(x => {
+      if (x.type === "date") {
+        x.min = local;
+        if (!x.value && x.name === "booking_date") x.value = local;
+      } else if (x.dataset.jalali !== undefined) {
+        if (!x.value && x.name === "booking_date" && window.JalaliDate) {
+          x.value = window.JalaliDate.todayJalali();
+        }
+      }
+      if (window.JalaliDate && typeof window.JalaliDate.attach === "function") {
+        window.JalaliDate.attach(x);
+      }
     });
+  }
+
+  function wireDiscountToggle(checkSel, wrapSel) {
+    const cb = $(checkSel);
+    const wrap = $(wrapSel);
+    if (!cb || !wrap) return;
+    const sync = () => { wrap.hidden = !cb.checked; };
+    cb.addEventListener("change", sync);
+    sync();
   }
 
   async function hallForm() {
@@ -365,7 +400,7 @@
     if (!form) return;
     const params = new URLSearchParams(location.search);
     const hall = params.get("hall");
-    if (hall && ["سالن اجتماعات", "سالن کنفرانس"].includes(hall)) {
+    if (hall && ["سالن اجتماعات", "سالن کنفرانس", "سالن ورزشی"].includes(hall)) {
       $("#hallType").value = hall;
     }
 
@@ -373,16 +408,80 @@
       btn.addEventListener("click", () => {
         $("#hallType").value = btn.dataset.pickHall;
         form.scrollIntoView({ behavior: "smooth", block: "start" });
+        checkHallAvailability();
       });
     });
 
     setMinDates();
+    wireDiscountToggle("#hallDiscountCheck", "#hallDiscountReasonWrap");
+
+    const availBox = $("#hallAvailabilityStatus");
+    let availTimer = null;
+    async function checkHallAvailability() {
+      if (!availBox) return;
+      const hallVal = $("#hallType")?.value || "";
+      const dateVal = form.elements.booking_date?.value || "";
+      const stVal = form.elements.start_time?.value || "";
+      const enVal = form.elements.end_time?.value || "";
+      if (!hallVal || !dateVal) {
+        availBox.textContent = "";
+        availBox.className = "form-feedback";
+        return;
+      }
+      if (stVal && enVal && enVal <= stVal) {
+        availBox.textContent = "ساعت پایان باید بعد از ساعت شروع باشد.";
+        availBox.className = "form-feedback error";
+        return;
+      }
+      try {
+        const q = new URLSearchParams({
+          type: "hall",
+          hall: hallVal,
+          date: dateVal,
+          start_time: stVal,
+          end_time: enVal,
+        });
+        const res = await api("availability/?" + q.toString());
+        const busyText = (res.busy_slots || []).length
+          ? " | بازه‌های رزروشده این روز: " + res.busy_slots.map(s => `${s.start_time} تا ${s.end_time}`).join("، ")
+          : "";
+        availBox.textContent = (res.message || "") + busyText;
+        availBox.className = "form-feedback " + (res.available ? "success" : "error");
+      } catch (_) {
+        availBox.textContent = "";
+      }
+    }
+
+    ["hallType"].forEach(id => {
+      const el = $("#" + id);
+      if (el) el.addEventListener("change", () => { clearTimeout(availTimer); availTimer = setTimeout(checkHallAvailability, 200); });
+    });
+    ["booking_date", "start_time", "end_time"].forEach(name => {
+      const el = form.elements[name];
+      if (el) {
+        el.addEventListener("change", () => { clearTimeout(availTimer); availTimer = setTimeout(checkHallAvailability, 200); });
+      }
+    });
+
     form.addEventListener("submit", async e => {
       e.preventDefault();
       const msg = $("#hallFeedback");
       const b = form.querySelector('[type="submit"]');
-      const d = Object.fromEntries(new FormData(form));
+      const fd = new FormData(form);
+      const d = Object.fromEntries(fd);
 
+      const commitment = $("#hallCommitment");
+      if (commitment && !commitment.checked) {
+        msg.textContent = "تأیید تیک تعهد قرارداد برای ثبت درخواست رزرو الزامی است.";
+        msg.className = "form-feedback error";
+        commitment.focus();
+        return;
+      }
+      if (!isValidMobile(d.phone)) {
+        msg.textContent = "شماره تماس باید ۱۱ رقم معتبر و با 09 شروع شود.";
+        msg.className = "form-feedback error";
+        return;
+      }
       if (d.end_time <= d.start_time) {
         msg.textContent = "ساعت پایان باید بعد از ساعت شروع باشد.";
         msg.className = "form-feedback error";
@@ -398,13 +497,20 @@
           method: "POST",
           body: JSON.stringify({
             ...d,
+            phone: normalizeDigits(d.phone),
+            national_code: normalizeDigits(d.national_code),
             attendees: Number(d.attendees || 1),
+            commitment_accepted: true,
+            discount_requested: fd.has("discount_requested"),
+            discount_reason: d.discount_reason || "",
           }),
         });
         msg.textContent = r.message;
         msg.className = "form-feedback success";
         form.reset();
         setMinDates();
+        wireDiscountToggle("#hallDiscountCheck", "#hallDiscountReasonWrap");
+        if (availBox) { availBox.textContent = ""; availBox.className = "form-feedback"; }
         await loadSessionUser();
       } catch (err) {
         msg.textContent = err.message;
@@ -420,7 +526,45 @@
     const form = $("#stayForm");
     if (!host || !form) return;
     setMinDates();
+    wireDiscountToggle("#stayDiscountCheck", "#stayDiscountReasonWrap");
     let places = [];
+
+    const availBox = $("#stayAvailabilityStatus");
+    let availTimer = null;
+    async function checkStayAvailability() {
+      if (!availBox) return;
+      const accId = form.elements.accommodation?.value || "";
+      const ci = form.elements.check_in?.value || "";
+      const co = form.elements.check_out?.value || "";
+      const guests = form.elements.guests_count?.value || "1";
+      if (!accId || !ci || !co) {
+        availBox.textContent = "";
+        availBox.className = "form-feedback";
+        return;
+      }
+      try {
+        const q = new URLSearchParams({
+          type: "stay",
+          accommodation: accId,
+          check_in: ci,
+          check_out: co,
+          guests_count: guests,
+        });
+        const res = await api("availability/?" + q.toString());
+        availBox.textContent = res.message || "";
+        availBox.className = "form-feedback " + (res.available ? "success" : "error");
+      } catch (err) {
+        availBox.textContent = err.message || "";
+        availBox.className = "form-feedback error";
+      }
+    }
+
+    ["accommodation", "check_in", "check_out", "guests_count"].forEach(name => {
+      const el = form.elements[name];
+      if (el) {
+        el.addEventListener("change", () => { clearTimeout(availTimer); availTimer = setTimeout(checkStayAvailability, 200); });
+      }
+    });
 
     try {
       const data = await api("accommodations/");
@@ -472,6 +616,7 @@
             gSel.value = g === "mixed" ? "family" : g;
           }
           form.scrollIntoView({ behavior: "smooth", block: "start" });
+          checkStayAvailability();
         })
       );
     } catch (e) {
@@ -485,13 +630,20 @@
       const fd = new FormData(form);
       const d = Object.fromEntries(fd);
 
+      const commitment = $("#stayCommitment");
+      if (commitment && !commitment.checked) {
+        msg.textContent = "تأیید تیک تعهد قرارداد برای ثبت درخواست رزرو الزامی است.";
+        msg.className = "form-feedback error";
+        commitment.focus();
+        return;
+      }
       if (!d.accommodation) {
         msg.textContent = "لطفاً اقامتگاه مورد نظر خود را انتخاب کنید.";
         msg.className = "form-feedback error";
         return;
       }
-      if (d.check_out <= d.check_in) {
-        msg.textContent = "تاریخ خروج باید بعد از تاریخ ورود باشد.";
+      if (!isValidMobile(d.phone)) {
+        msg.textContent = "شماره تماس باید ۱۱ رقم معتبر و با 09 شروع شود.";
         msg.className = "form-feedback error";
         return;
       }
@@ -505,15 +657,22 @@
           method: "POST",
           body: JSON.stringify({
             ...d,
+            phone: normalizeDigits(d.phone),
+            national_code: normalizeDigits(d.national_code),
             accommodation: Number(d.accommodation),
             guests_count: Number(d.guests_count || 1),
             needs_catering: fd.has("needs_catering"),
+            commitment_accepted: true,
+            discount_requested: fd.has("discount_requested"),
+            discount_reason: d.discount_reason || "",
           }),
         });
         msg.textContent = r.message;
         msg.className = "form-feedback success";
         form.reset();
         setMinDates();
+        wireDiscountToggle("#stayDiscountCheck", "#stayDiscountReasonWrap");
+        if (availBox) { availBox.textContent = ""; availBox.className = "form-feedback"; }
         await loadSessionUser();
       } catch (err) {
         msg.textContent = err.message;

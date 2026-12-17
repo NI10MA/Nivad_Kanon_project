@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>قرارداد آنلاین و اتصال به درگاه پرداخت | سازمان دانش‌آموزی استان همدان</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/public-pages.css">
+</head>
+<body class="public-page">
+
+  <header class="site-header page-header" id="siteHeader">
+    <a class="brand" href="portal.html">
+      <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
+        <rect width="48" height="48" rx="13" fill="#d4af37"/>
+        <path d="M10 33h28M14 33V20l10-7 10 7v13M20 33v-8h8v8" fill="none" stroke="#0B0F0D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand__text">
+        <strong>دانش‌آموزی همدان</strong>
+        <small>قرارداد آنلاین و پرداخت</small>
+      </span>
+    </a>
+    <nav class="nav" id="mainNav" aria-label="منوی اصلی">
+      <ul>
+        <li><a href="portal.html">پرتال اصلی</a></li>
+        <li><a href="index.html">سایت کانون</a></li>
+        <li><a href="hall-booking.html">رزرو سالن</a></li>
+        <li><a href="accommodation.html">رزرو خوابگاه</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="public-main">
+    <section class="public-hero">
+      <span class="public-kicker">قرارداد الکترونیک رزرواسیون</span>
+      <h1>مشاهده، امضای قرارداد آنلاین و پرداخت</h1>
+      <p>پس از تأیید درخواست توسط مدیر، متن قرارداد صادرشده را مطالعه و امضا کرده و برای قطعی شدن رزرو به درگاه پرداخت منتقل شوید.</p>
+    </section>
+
+    <section class="public-content" style="max-width: 860px; margin: 0 auto;">
+      <div id="tokenLookupBox" class="public-form" style="margin-bottom: 20px;">
+        <h2>جستجوی قرارداد با کد پیگیری (توکن)</h2>
+        <p class="form-intro">اگر لینک پیامکی قرارداد را باز کرده‌اید قرارداد به صورت خودکار نمایش داده می‌شود؛ در غیر این صورت کد قرارداد را وارد کنید.</p>
+        <form id="lookupForm" style="display:flex;gap:10px;flex-wrap:wrap;">
+          <input id="tokenInput" placeholder="کد اختصاصی قرارداد (UUID)" dir="ltr" style="flex:1;min-width:240px;" required>
+          <button class="public-submit" type="submit" style="width:auto;padding:10px 22px;">مشاهده قرارداد</button>
+        </form>
+      </div>
+
+      <div id="contractContainer" class="public-form" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <h2 id="ctTitle">متن قرارداد آنلاین</h2>
+          <span id="ctStatusBadge" class="public-count"></span>
+        </div>
+
+        <div id="ctMeta" class="notice" style="margin-bottom:16px;"></div>
+
+        <div id="ctBody" style="background:#f8fafd;border:1px solid #d5dfea;border-radius:12px;padding:20px;white-space:pre-wrap;line-height:2;font-size:14px;color:#1a2238;margin-bottom:18px;max-height:420px;overflow-y:auto;"></div>
+
+        <form id="signForm">
+          <div class="form-grid-public">
+            <label class="full-field">
+              نام و نام خانوادگی امضاکننده (تأیید هویت) *
+              <input id="signerName" name="signer_name" required placeholder="نام و نام خانوادگی کامل خود را وارد کنید">
+            </label>
+            <label class="checkbox-field full-field">
+              <input id="acceptTerms" name="accepted" type="checkbox" required>
+              <span>تمامی مفاد قرارداد بالا را مطالعه کرده و با امضای الکترونیک می‌پذیرم.</span>
+            </label>
+          </div>
+          <p id="signFeedback" class="form-feedback" role="status"></p>
+          <button id="signSubmitBtn" class="public-submit" type="submit">
+            امضای قرارداد و انتقال به درگاه پرداخت
+            <i class="fa-solid fa-credit-card"></i>
+          </button>
+        </form>
+      </div>
+
+      <p id="lookupFeedback" class="form-feedback" role="status"></p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+      const fa = n => new Intl.NumberFormat("fa-IR").format(Number(n || 0));
+      const statusMap = {
+        sent: "در انتظار امضای متقاضی",
+        signed: "امضا شده · در انتظار پرداخت",
+        paid: "امضا و پرداخت شده (قطعی)",
+        cancelled: "لغو شده"
+      };
+      const csrf = () => {
+        const m = (document.cookie || "").match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : "";
+      };
+
+      const params = new URLSearchParams(location.search);
+      let currentToken = params.get("token") || "";
+
+      async function loadContract(token) {
+        const fb = document.getElementById("lookupFeedback");
+        const box = document.getElementById("contractContainer");
+        fb.textContent = "";
+        fb.className = "form-feedback";
+        try {
+          await fetch("/api/auth/me/", { credentials: "same-origin" });
+          const res = await fetch("/api/public/contracts/" + encodeURIComponent(token) + "/", { credentials: "same-origin" });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "قرارداد یافت نشد.");
+          const c = data.contract;
+          currentToken = c.token;
+          document.getElementById("tokenInput").value = c.token;
+          document.getElementById("ctTitle").textContent = c.template_title || "قرارداد آنلاین رزرواسیون";
+          document.getElementById("ctStatusBadge").textContent = statusMap[c.status] || c.status;
+          document.getElementById("ctMeta").innerHTML =
+            `<strong>متقاضی:</strong> ${c.applicant_name} · <strong>تاریخ صدور:</strong> ${c.created_at_jalali}<br>` +
+            `<strong>مبلغ پایه:</strong> ${fa(c.base_amount)} تومان · <strong>تخفیف:</strong> ${fa(c.discount_amount)} تومان · <strong>مبلغ نهایی قابل پرداخت:</strong> <strong>${fa(c.final_amount)} تومان</strong>`;
+          document.getElementById("ctBody").textContent = c.rendered_body || "متن قرارداد تنظیم نشده است.";
+          document.getElementById("signerName").value = c.signer_name || c.applicant_name || "";
+
+          const signForm = document.getElementById("signForm");
+          const btn = document.getElementById("signSubmitBtn");
+          if (c.status === "paid") {
+            signForm.hidden = true;
+            fb.textContent = "این قرارداد قبلاً امضا و پرداخت شده و رزرو شما قطعی است.";
+            fb.className = "form-feedback success";
+          } else if (c.status === "signed" && c.final_amount > 0) {
+            document.getElementById("acceptTerms").checked = true;
+            btn.innerHTML = 'انتقال مستقیم به درگاه پرداخت <i class="fa-solid fa-credit-card"></i>';
+            signForm.hidden = false;
+          } else {
+            signForm.hidden = false;
+          }
+          box.hidden = false;
+        } catch (err) {
+          box.hidden = true;
+          fb.textContent = err.message;
+          fb.className = "form-feedback error";
+        }
+      }
+
+      document.getElementById("lookupForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const t = document.getElementById("tokenInput").value.trim();
+        if (t) loadContract(t);
+      });
+
+      document.getElementById("signForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const fb = document.getElementById("signFeedback");
+        const btn = document.getElementById("signSubmitBtn");
+        fb.textContent = "";
+        fb.className = "form-feedback";
+        btn.disabled = true;
+        try {
+          const res = await fetch("/api/public/contracts/" + encodeURIComponent(currentToken) + "/sign/", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+            body: JSON.stringify({
+              signer_name: document.getElementById("signerName").value.trim(),
+              accepted: document.getElementById("acceptTerms").checked
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "ثبت امضا ممکن نشد.");
+          fb.textContent = data.message || "قرارداد امضا شد.";
+          fb.className = "form-feedback success";
+          if (data.requires_payment && data.payment_url) {
+            setTimeout(() => { location.href = data.payment_url; }, 600);
+          } else {
+            loadContract(currentToken);
+          }
+        } catch (err) {
+          fb.textContent = err.message;
+          fb.className = "form-feedback error";
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      if (currentToken) loadContract(currentToken);
+    })();
+  </script>
+</body>
+</html>
