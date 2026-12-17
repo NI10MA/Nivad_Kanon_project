@@ -1,0 +1,40 @@
+# ─── فایل‌های تنظیمات محلی و محرمانه ───
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+*.secret
+*.key
+*.pem
+
+# ─── محیط مجازی و فایل‌های پایتون ───
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# ─── دیتابیس محلی و آپلودهای محرمانه ───
+db.sqlite3
+*.sqlite3
+*.sqlite3-journal
+backend/private_uploads/
+backend/staticfiles/
+
+# ─── لاگ‌ها، فایل‌های موقت و گزارش‌های ممیزی محلی ───
+*.log
+logs/
+*.tmp
+*.bak
+*.swp
+*~
+.DS_Store
+Thumbs.db
+*audit*.md
+*audit*.txt
+*audit*.pdf
+local_notes/

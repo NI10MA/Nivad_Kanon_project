@@ -20,6 +20,7 @@ LEGACY_ASSET_MAP = {
     "courses.js": "js/courses.js",
     "public-pages.js": "js/public-pages.js",
     "register.js": "js/register.js",
+    "jalali-date.js": "js/jalali-date.js",
     "js/dashboard-login.js": "dashboard-login.js",
 }
 
@@ -32,7 +33,16 @@ def frontend(request, path=""):
     if first in BLOCKED_PREFIXES or first.startswith("."):
         raise Http404
     if not path:
+        # سایت اصلی (پرتال جامع ورودی) که از آن به سایت کانون (index.html) و سایر بخش‌ها وارد می‌شوند
+        path = "portal.html"
+    elif path in ("kanon", "home"):
         path = "index.html"
+    elif path == "portal":
+        path = "portal.html"
+    elif path == "contract":
+        path = "contract.html"
+    elif path == "payment-result":
+        path = "payment-result.html"
     elif path == "dashboard":
         if not request.path.endswith("/"):
             return redirect("/dashboard/")      # keep relative asset links working

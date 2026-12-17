@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/public-pages.css">
+  <script src="js/jalali-date.js" defer></script>
   <script src="js/public-pages.js" defer></script>
 </head>
 <body class="public-page">
@@ -112,6 +113,7 @@
               <select name="hall" id="hallType" required>
                 <option value="سالن اجتماعات">سالن اجتماعات</option>
                 <option value="سالن کنفرانس">سالن کنفرانس</option>
+                <option value="سالن ورزشی">سالن ورزشی</option>
               </select>
             </label>
 
@@ -138,7 +140,7 @@
             </label>
 
             <label>
-              شماره تماس هماهنگی *
+              شماره تماس والدین / مسئول هماهنگی *
               <input name="phone" id="hallPhone" type="tel" maxlength="20" required placeholder="09xxxxxxxxx" dir="ltr">
             </label>
 
@@ -146,7 +148,7 @@
 
             <label>
               تاریخ برگزاری *
-              <input name="booking_date" type="date" required>
+              <input name="booking_date" id="hallBookingDate" type="date" data-jalali required>
             </label>
 
             <label>
@@ -172,6 +174,23 @@
             <label class="full-field">
               توضیحات تکمیلی درباره برنامه
               <textarea name="note" rows="3" maxlength="2000" placeholder="جزئیات بیشتر درباره روند جلسه یا مهمانان ویژه…"></textarea>
+            </label>
+
+            <p class="form-feedback full-field" id="hallAvailabilityStatus" role="status" style="margin:0;"></p>
+
+            <label class="checkbox-field full-field">
+              <input name="discount_requested" id="hallDiscountCheck" type="checkbox" value="1">
+              <span>متقاضی دریافت تخفیف هستم (درخواست در پنل مدیریت به مسئول بالاتر ارجاع خواهد شد)</span>
+            </label>
+
+            <label class="full-field" id="hallDiscountReasonWrap" hidden>
+              دلیل و جزئیات درخواست تخفیف
+              <textarea name="discount_reason" rows="2" maxlength="1000" placeholder="علت درخواست تخفیف یا نام نهاد/مدرسه معرفی‌کننده را بنویسید…"></textarea>
+            </label>
+
+            <label class="checkbox-field full-field">
+              <input name="commitment_accepted" id="hallCommitment" type="checkbox" value="1" required>
+              <span>متعهد می‌شوم پس از تأیید درخواست توسط مدیریت، قرارداد آنلاین کانون را مطالعه، امضا و هزینه رزرو را از طریق درگاه پرداخت واریز نمایم. *</span>
             </label>
           </div>
 

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>درگاه پرداخت و رسید تراکنش | سازمان دانش‌آموزی استان همدان</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/public-pages.css">
+</head>
+<body class="public-page">
+
+  <header class="site-header page-header" id="siteHeader">
+    <a class="brand" href="portal.html">
+      <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
+        <rect width="48" height="48" rx="13" fill="#d4af37"/>
+        <path d="M10 33h28M14 33V20l10-7 10 7v13M20 33v-8h8v8" fill="none" stroke="#0B0F0D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand__text">
+        <strong>دانش‌آموزی همدان</strong>
+        <small>درگاه پرداخت آنلاین</small>
+      </span>
+    </a>
+  </header>
+
+  <main class="public-main">
+    <section class="public-content" style="max-width: 640px; margin: 24px auto;">
+      <div class="public-form" id="paymentCard">
+        <h2 id="payHeading">در حال بررسی وضعیت تراکنش…</h2>
+        <p class="form-intro" id="paySub"></p>
+        <div id="payDetails" class="notice" style="margin:16px 0;line-height:2;"></div>
+
+        <div id="sandboxActions" hidden style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;">
+          <button id="sandboxPayBtn" class="public-submit" type="button" style="flex:1;">
+            تأیید و تکمیل پرداخت (آزمایشی)
+            <i class="fa-solid fa-circle-check"></i>
+          </button>
+          <button id="sandboxCancelBtn" class="filter-chip" type="button" style="padding:12px 20px;">
+            انصراف از پرداخت
+          </button>
+        </div>
+
+        <p id="payFeedback" class="form-feedback" role="status"></p>
+
+        <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;">
+          <a class="public-card-link" href="portal.html">بازگشت به پرتال اصلی</a>
+          <a class="public-card-link public-card-link--gold" href="index.html">ورود به سایت کانون</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+      const fa = n => new Intl.NumberFormat("fa-IR").format(Number(n || 0));
+      const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const csrf = () => {
+        const m = (document.cookie || "").match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : "";
+      };
+
+      const params = new URLSearchParams(location.search);
+      const authority = params.get("authority") || "";
+
+      async function loadTx() {
+        if (!authority) {
+          document.getElementById("payHeading").textContent = "شناسه تراکنش یافت نشد";
+          return;
+        }
+        await fetch("/api/auth/me/", { credentials: "same-origin" });
+        const res = await fetch("/api/payments/status/" + encodeURIComponent(authority) + "/", { credentials: "same-origin" });
+        const data = await res.json();
+        if (!res.ok) {
+          document.getElementById("payHeading").textContent = data.error || "تراکنش یافت نشد";
+          return;
+        }
+        const tx = data.transaction || {};
+        const statusFa = {
+          paid: "پرداخت‌شده",
+          pending: "در انتظار پرداخت",
+          partial: "پرداخت جزئی",
+          failed: "ناموفق / لغوشده",
+          cancelled: "لغوشده",
+        }[tx.status] || tx.status || "نامشخص";
+
+        document.getElementById("payDetails").innerHTML =
+          `<strong>شرح:</strong> ${esc(tx.title || "پرداخت آنلاین کانون")}<br>` +
+          `<strong>مبلغ نهایی:</strong> <strong>${fa(tx.final_amount)} تومان</strong><br>` +
+          `<strong>وضعیت تراکنش:</strong> ${esc(statusFa)}` +
+          (tx.paid_at_jalali ? `<br><strong>تاریخ پرداخت:</strong> ${esc(tx.paid_at_jalali)}` : "");
+
+        const sbx = document.getElementById("sandboxActions");
+        if (tx.status === "paid") {
+          document.getElementById("payHeading").textContent = "پرداخت با موفقیت انجام شد";
+          document.getElementById("paySub").textContent = "رزرو و قرارداد شما به صورت قطعی ثبت گردید و رسید پیامکی ارسال شد.";
+          sbx.hidden = true;
+        } else if (tx.status === "failed" || tx.status === "cancelled") {
+          document.getElementById("payHeading").textContent = "پرداخت ناموفق یا لغو شد";
+          document.getElementById("paySub").textContent = "در صورت کسر وجه، مبلغ به صورت خودکار توسط بانک بازگشت داده می‌شود.";
+          sbx.hidden = true;
+        } else if (tx.is_sandbox) {
+          document.getElementById("payHeading").textContent = "درگاه پرداخت آزمایشی (Sandbox)";
+          document.getElementById("paySub").textContent = "درگاه در حالت تست داخلی (محیط توسعه) قرار دارد. پس از تنظیم کلید درگاه واقعی در فایل .env، این صفحه به درگاه بانکی متصل می‌شود.";
+          sbx.hidden = false;
+        } else {
+          document.getElementById("payHeading").textContent = "در انتظار تأیید پرداخت";
+          sbx.hidden = true;
+        }
+      }
+
+      async function completeSandbox(action) {
+        const fb = document.getElementById("payFeedback");
+        fb.textContent = "";
+        const res = await fetch("/api/payments/sandbox/" + encodeURIComponent(authority) + "/", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+          body: JSON.stringify({ action })
+        });
+        const data = await res.json();
+        fb.textContent = data.message || data.error || "";
+        fb.className = "form-feedback " + (res.ok && action === "success" ? "success" : "error");
+        await loadTx();
+      }
+
+      document.getElementById("sandboxPayBtn").onclick = () => completeSandbox("success");
+      document.getElementById("sandboxCancelBtn").onclick = () => completeSandbox("cancel");
+      loadTx();
+    })();
+  </script>
+</body>
+</html>

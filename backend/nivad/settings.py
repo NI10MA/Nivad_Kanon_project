@@ -1,13 +1,12 @@
-"""Django settings for the Nivad Kanon project."""
+"""Django settings for the Nivad Kanon project (Security-Hardened)."""
 import os
 from pathlib import Path
 
-# مسیرهای پایه: BASE_DIR پوشه‌ی backend و FRONTEND_DIR ریشه‌ی پروژه (شامل فایل‌های سایت و داشبورد) است.
 BASE_DIR = Path(__file__).resolve().parent.parent      # .../backend
 FRONTEND_DIR = BASE_DIR.parent                          # project root (index.html, dashboard/, ...)
+PRIVATE_MEDIA_ROOT = BASE_DIR / "private_uploads"       # ذخیره فایل‌های محرمانه (قرارداد مربیان) خارج از مسیر عمومی
 
 
-# خواندن متغیرهای محیطی از فایل .env (بدون نیاز به پکیج اضافه).
 def _load_env_file():
     """Tiny .env loader so no extra package is needed."""
     env_file = BASE_DIR / ".env"
@@ -18,29 +17,36 @@ def _load_env_file():
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip())
+        val = value.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        os.environ.setdefault(key.strip(), val)
 
 
-# بارگذاری .env قبل از خواندن بقیه‌ی تنظیمات.
 _load_env_file()
 
 # حالت توسعه (DEBUG)؛ در محیط واقعی حتماً باید با DJANGO_DEBUG=0 خاموش شود.
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
-# کلید مخفی جنگو؛ در حالت DEBUG یک کلید ناامن موقت استفاده می‌شود،
-# اما در محیط واقعی تنظیم‌نکردن آن باعث خطا می‌شود تا کلید ضعیف به‌اشتباه منتشر نشود.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if DEBUG:
-        SECRET_KEY = "dev-only-insecure-key"
+        SECRET_KEY = "dev-only-insecure-key-change-in-production"
     else:
         raise RuntimeError("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG=0")
 
-# دامنه‌ها/آدرس‌های مجاز برای دسترسی به سایت (جداشده با ویرگول در متغیر محیطی).
-ALLOWED_HOSTS = [h.strip() for h in os.environ.get(
-    "DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if h.strip()]
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    if h.strip()
+]
 
-# اپ‌های نصب‌شده: اپ‌های داخلی جنگو + اپ اصلی پروژه (core).
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if o.strip()
+]
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -51,9 +57,9 @@ INSTALLED_APPS = [
     "core",
 ]
 
-# میدل‌ورها؛ به ترتیب روی هر درخواست اجرا می‌شوند (امنیت، نشست، CSRF، احراز هویت و ...).
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "core.security.SecurityHeadersMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -62,9 +68,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-# فایل اصلی مسیرها (URL) پروژه.
 ROOT_URLCONF = "nivad.urls"
-
 
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -77,7 +81,6 @@ TEMPLATES = [{
     ]},
 }]
 
-# نقطه‌ی ورود WSGI برای سرور واقعی.
 WSGI_APPLICATION = "nivad.wsgi.application"
 
 
@@ -104,18 +107,21 @@ def _ensure_mysql_database(db_name, user, password, host, port):
         pass
 
 
-# انتخاب پایگاه داده: پیش‌فرض MySQL است
 if os.environ.get("DB_ENGINE", "mysql") == "sqlite":
-    # حالت SQLite (فایل db.sqlite3 کنار پروژه).
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
     }}
-# حالت MySQL؛ اطلاعات اتصال از متغیرهای محیطی خوانده می‌شود.
 else:
     _db_name = os.environ.get("DB_NAME", "nivad_kanon")
     _db_user = os.environ.get("DB_USER", "root")
-    _db_password = os.environ.get("DB_PASSWORD", "Mmmm9905")
+    _db_password = os.environ.get("DB_PASSWORD")
+    if not _db_password:
+        raise RuntimeError(
+            "متغیر محیطی DB_PASSWORD تنظیم نشده است. "
+            "لطفاً رمز دیتابیس MySQL را در فایل backend/.env یا متغیرهای محیطی تنظیم کنید "
+            "(یا برای تست محلی بدون MySQL مقدار DB_ENGINE=sqlite قرار دهید)."
+        )
     _db_host = os.environ.get("DB_HOST", "127.0.0.1")
     _db_port = os.environ.get("DB_PORT", "3306")
     _ensure_mysql_database(_db_name, _db_user, _db_password, _db_host, _db_port)
@@ -126,31 +132,34 @@ else:
         "PASSWORD": _db_password,
         "HOST": _db_host,
         "PORT": _db_port,
-        # utf8mb4 برای پشتیبانی کامل از حروف فارسی و ایموجی.
         "OPTIONS": {"charset": "utf8mb4"},
     }}
 
-# اعتبارسنجی رمز عبور: حداقل ۸ کاراکتر.
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
-     "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-# زبان و منطقه‌ی زمانی پروژه (فارسی / تهران).
 LANGUAGE_CODE = "fa"
 TIME_ZONE = "Asia/Tehran"
 USE_I18N = True
 USE_TZ = True
 
-# فایل‌های استاتیک خود جنگو (مثلاً CSS پنل ادمین)؛ پیشوند جدا است تا با فایل‌های css/js سایت تداخل نکند.
 STATIC_URL = "/django-static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# تنظیمات نشست (Session) و CSRF: کوکی‌ها فقط توسط سرور خوانده می‌شوند (HttpOnly) و از ارسال بین‌سایتی محافظت می‌شوند (SameSite).
+# ───────────────────────── تنظیمات امنیتی نشست، کوکی و آپلود ─────────────────────────
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_AGE = 28800  # 8 ساعت
+SESSION_SAVE_EVERY_REQUEST = True
 CSRF_COOKIE_SAMESITE = "Lax"
-# در محیط واقعی (DEBUG خاموش) کوکی‌ها فقط روی HTTPS ارسال می‌شوند.
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
