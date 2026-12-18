@@ -24,9 +24,7 @@ python -m venv .venv
 # ۳) نصب وابستگی‌ها
 pip install -r requirements.txt
 
-# ۴) ساخت فایل تنظیمات محیطی از روی نمونه
-Copy-Item .env.example .env
-# سپس فایل backend\.env را باز کرده و DB_PASSWORD و سایر مقادیر را تنظیم کنید.
+
 
 # ۵) اجرای Migrationهای دیتابیس
 python manage.py check

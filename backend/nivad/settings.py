@@ -17,10 +17,7 @@ def _load_env_file():
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        val = value.strip()
-        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
-            val = val[1:-1]
-        os.environ.setdefault(key.strip(), val)
+        os.environ.setdefault(key.strip(), value.strip())
 
 
 _load_env_file()
@@ -115,13 +112,7 @@ if os.environ.get("DB_ENGINE", "mysql") == "sqlite":
 else:
     _db_name = os.environ.get("DB_NAME", "nivad_kanon")
     _db_user = os.environ.get("DB_USER", "root")
-    _db_password = os.environ.get("DB_PASSWORD")
-    if not _db_password:
-        raise RuntimeError(
-            "متغیر محیطی DB_PASSWORD تنظیم نشده است. "
-            "لطفاً رمز دیتابیس MySQL را در فایل backend/.env یا متغیرهای محیطی تنظیم کنید "
-            "(یا برای تست محلی بدون MySQL مقدار DB_ENGINE=sqlite قرار دهید)."
-        )
+    _db_password = os.environ.get("DB_PASSWORD", "Mmmm9905")
     _db_host = os.environ.get("DB_HOST", "127.0.0.1")
     _db_port = os.environ.get("DB_PORT", "3306")
     _ensure_mysql_database(_db_name, _db_user, _db_password, _db_host, _db_port)
