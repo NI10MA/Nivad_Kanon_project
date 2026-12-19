@@ -3,8 +3,8 @@ from django.utils import timezone
 
 from . import models
 
-admin.site.site_header = "پنل مدیریت کانون دانش‌آموزی استان همدان"
-admin.site.site_title = "مدیریت کانون دانش‌آموزی"
+admin.site.site_header = "پنل مدیریت کانون فرهنگی و تربیتی مهدیه"
+admin.site.site_title = "مدیریت کانون فرهنگی و تربیتی مهدیه"
 admin.site.index_title = "مدیریت جامع دوره‌ها، مربیان، خوابگاه، سالن، قراردادها، مالی و پیامک"
 
 
