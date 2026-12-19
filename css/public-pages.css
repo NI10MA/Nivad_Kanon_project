@@ -41,14 +41,12 @@
   visibility: visible !important;
   pointer-events: auto !important;
   transform: none !important;
-  background: linear-gradient(
-    120deg,
-    #101b35 0%,
-    #243b64 25%,
-    #526b94 50%,
-    #243b64 75%,
-    #101b35 100%
-  );
+  background: linear-gradient(120deg,
+      #101b35 0%,
+      #243b64 25%,
+      #526b94 50%,
+      #243b64 75%,
+      #101b35 100%);
   border-bottom: 3px solid #D6AD28;
   box-shadow: 0 8px 25px rgba(16, 27, 53, 0.18);
   color: #ffffff;
@@ -77,12 +75,10 @@
   padding: 36px 24px 38px;
   margin-bottom: 34px;
   border-radius: 20px;
-  background: linear-gradient(
-    125deg,
-    #101b35 0%,
-    #243b64 50%,
-    #101b35 100%
-  );
+  background: linear-gradient(125deg,
+      #101b35 0%,
+      #243b64 50%,
+      #101b35 100%);
   border: 1px solid rgba(212, 175, 55, 0.45);
   box-shadow:
     0 14px 35px rgba(16, 27, 53, 0.14),
@@ -106,14 +102,12 @@
   display: inline-block;
   padding: 5px 14px;
   border-radius: 20px;
-  background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-  );
+  background: linear-gradient(120deg,
+      #8d6816 0%,
+      #d4af37 25%,
+      #f5d76e 50%,
+      #d4af37 75%,
+      #8d6816 100%);
   color: #101b35;
   font-size: 12px;
   font-weight: 800;
@@ -179,12 +173,10 @@
 }
 
 .filter-chip.active {
-  background: linear-gradient(
-    120deg,
-    #101b35 0%,
-    #243b64 50%,
-    #101b35 100%
-  );
+  background: linear-gradient(120deg,
+      #101b35 0%,
+      #243b64 50%,
+      #101b35 100%);
   color: #f5d76e;
   border-color: #d4af37;
   box-shadow: 0 4px 12px rgba(16, 27, 53, 0.16);
@@ -235,12 +227,10 @@
   position: relative;
   border-radius: 10px;
   overflow: hidden;
-  background: linear-gradient(
-    135deg,
-    #101b35 0%,
-    #243b64 50%,
-    #101b35 100%
-  );
+  background: linear-gradient(135deg,
+      #101b35 0%,
+      #243b64 50%,
+      #101b35 100%);
 }
 
 .public-card-visual::after {
@@ -258,14 +248,12 @@
   z-index: 2;
   padding: 5px 12px;
   border-radius: 20px;
-  background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-  );
+  background: linear-gradient(120deg,
+      #8d6816 0%,
+      #d4af37 25%,
+      #f5d76e 50%,
+      #d4af37 75%,
+      #8d6816 100%);
   color: #000000;
   font-size: 11px;
   font-weight: 800;
@@ -273,12 +261,10 @@
 
 .public-card-visual i {
   font-size: 56px;
-  background: linear-gradient(
-    135deg,
-    #909294 0%,
-    #d2d4d8 50%,
-    #ffffff 100%
-  );
+  background: linear-gradient(135deg,
+      #909294 0%,
+      #d2d4d8 50%,
+      #ffffff 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -290,14 +276,12 @@
 .public-course-card:hover .public-card-visual i,
 .accommodation-card:hover .public-card-visual i {
   transform: scale(1.14);
-  background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-  );
+  background: linear-gradient(120deg,
+      #8d6816 0%,
+      #d4af37 25%,
+      #f5d76e 50%,
+      #d4af37 75%,
+      #8d6816 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -359,14 +343,12 @@
   padding: 0 18px;
   border: 0;
   border-radius: 9px;
-  background: linear-gradient(
-    120deg,
-    #101b35 0%,
-    #243b64 25%,
-    #526b94 50%,
-    #243b64 75%,
-    #101b35 100%
-  );
+  background: linear-gradient(120deg,
+      #101b35 0%,
+      #243b64 25%,
+      #526b94 50%,
+      #243b64 75%,
+      #101b35 100%);
   color: #ffffff;
   font: 700 12px var(--font-body);
   cursor: pointer;
@@ -379,27 +361,23 @@
 }
 
 .public-card-link--gold {
-  background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-  );
+  background: linear-gradient(120deg,
+      #8d6816 0%,
+      #d4af37 25%,
+      #f5d76e 50%,
+      #d4af37 75%,
+      #8d6816 100%);
   color: #101b35;
 }
 
 .public-card-link:hover,
 .public-submit:hover {
-  background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-  );
+  background: linear-gradient(120deg,
+      #8d6816 0%,
+      #d4af37 25%,
+      #f5d76e 50%,
+      #d4af37 75%,
+      #8d6816 100%);
   color: #000000;
   transform: translateY(-2px);
   box-shadow: 0 8px 20px rgba(212, 175, 55, 0.28);
@@ -763,9 +741,11 @@
   .public-course-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
   .booking-layout {
     grid-template-columns: 1fr;
   }
+
   .info-cards-row {
     grid-template-columns: 1fr;
   }
@@ -776,27 +756,35 @@
     width: calc(100% - 24px);
     padding-top: 24px;
   }
+
   .public-hero {
     padding: 24px 16px 28px;
   }
+
   .public-course-grid {
     grid-template-columns: 1fr;
   }
+
   .public-toolbar {
     align-items: flex-start;
   }
+
   .form-grid-public {
     grid-template-columns: 1fr;
   }
+
   .full-field {
     grid-column: auto;
   }
+
   .detail-card {
     grid-template-columns: 1fr;
   }
+
   .detail-visual {
     min-height: 160px;
   }
+
   .detail-copy {
     padding: 22px;
   }

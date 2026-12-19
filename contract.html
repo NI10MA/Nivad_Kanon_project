@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,13 +9,15 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/public-pages.css">
 </head>
+
 <body class="public-page">
 
   <header class="site-header page-header" id="siteHeader">
     <a class="brand" href="portal.html">
       <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
-        <rect width="48" height="48" rx="13" fill="#d4af37"/>
-        <path d="M10 33h28M14 33V20l10-7 10 7v13M20 33v-8h8v8" fill="none" stroke="#0B0F0D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect width="48" height="48" rx="13" fill="#d4af37" />
+        <path d="M10 33h28M14 33V20l10-7 10 7v13M20 33v-8h8v8" fill="none" stroke="#0B0F0D" stroke-width="2.6"
+          stroke-linecap="round" stroke-linejoin="round" />
       </svg>
       <span class="brand__text">
         <strong>دانش‌آموزی همدان</strong>
@@ -35,28 +38,34 @@
     <section class="public-hero">
       <span class="public-kicker">قرارداد الکترونیک رزرواسیون</span>
       <h1>مشاهده، امضای قرارداد آنلاین و پرداخت</h1>
-      <p>پس از تأیید درخواست توسط مدیر، متن قرارداد صادرشده را مطالعه و امضا کرده و برای قطعی شدن رزرو به درگاه پرداخت منتقل شوید.</p>
+      <p>پس از تأیید درخواست توسط مدیر، متن قرارداد صادرشده را مطالعه و امضا کرده و برای قطعی شدن رزرو به درگاه پرداخت
+        منتقل شوید.</p>
     </section>
 
     <section class="public-content" style="max-width: 860px; margin: 0 auto;">
       <div id="tokenLookupBox" class="public-form" style="margin-bottom: 20px;">
         <h2>جستجوی قرارداد با کد پیگیری (توکن)</h2>
-        <p class="form-intro">اگر لینک پیامکی قرارداد را باز کرده‌اید قرارداد به صورت خودکار نمایش داده می‌شود؛ در غیر این صورت کد قرارداد را وارد کنید.</p>
+        <p class="form-intro">اگر لینک پیامکی قرارداد را باز کرده‌اید قرارداد به صورت خودکار نمایش داده می‌شود؛ در غیر
+          این صورت کد قرارداد را وارد کنید.</p>
         <form id="lookupForm" style="display:flex;gap:10px;flex-wrap:wrap;">
-          <input id="tokenInput" placeholder="کد اختصاصی قرارداد (UUID)" dir="ltr" style="flex:1;min-width:240px;" required>
+          <input id="tokenInput" placeholder="کد اختصاصی قرارداد (UUID)" dir="ltr" style="flex:1;min-width:240px;"
+            required>
           <button class="public-submit" type="submit" style="width:auto;padding:10px 22px;">مشاهده قرارداد</button>
         </form>
       </div>
 
       <div id="contractContainer" class="public-form" hidden>
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
           <h2 id="ctTitle">متن قرارداد آنلاین</h2>
           <span id="ctStatusBadge" class="public-count"></span>
         </div>
 
         <div id="ctMeta" class="notice" style="margin-bottom:16px;"></div>
 
-        <div id="ctBody" style="background:#f8fafd;border:1px solid #d5dfea;border-radius:12px;padding:20px;white-space:pre-wrap;line-height:2;font-size:14px;color:#1a2238;margin-bottom:18px;max-height:420px;overflow-y:auto;"></div>
+        <div id="ctBody"
+          style="background:#f8fafd;border:1px solid #d5dfea;border-radius:12px;padding:20px;white-space:pre-wrap;line-height:2;font-size:14px;color:#1a2238;margin-bottom:18px;max-height:420px;overflow-y:auto;">
+        </div>
 
         <form id="signForm">
           <div class="form-grid-public">
@@ -185,4 +194,5 @@
     })();
   </script>
 </body>
+
 </html>

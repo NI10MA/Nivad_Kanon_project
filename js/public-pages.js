@@ -82,7 +82,7 @@
     }
     const response = await fetch(API + path, { ...options, method, headers, credentials: "same-origin" });
     let data = {};
-    try { data = await response.json(); } catch (_) {}
+    try { data = await response.json(); } catch (_) { }
     if (!response.ok) {
       const e = new Error(data.error || `خطای سرور (${response.status})`);
       e.status = response.status;
@@ -125,7 +125,7 @@
         }
         return u;
       }
-    } catch (_) {}
+    } catch (_) { }
     return null;
   }
 
@@ -357,7 +357,7 @@
           const refreshed = await api("courses/");
           courses = refreshed.courses || [];
           renderOptions(chosenCourseId);
-        } catch (_) {}
+        } catch (_) { }
         updatePreview();
       } catch (err) {
         msg.textContent = err.message;
@@ -575,16 +575,15 @@
         places
           .map(
             a =>
-              `<option value="${a.id}" data-gender="${a.gender}">${esc(a.name)} — ${
-                genderLabel[a.gender] || ""
+              `<option value="${a.id}" data-gender="${a.gender}">${esc(a.name)} — ${genderLabel[a.gender] || ""
               } (ظرفیت خالی: ${fa(a.available)} نفر)</option>`
           )
           .join("");
 
       host.innerHTML = places.length
         ? places
-            .map(
-              a => `
+          .map(
+            a => `
           <article class="accommodation-card">
             <div class="public-card-visual">
               <span class="public-card-badge">${genderLabel[a.gender] || "عمومی"}</span>
@@ -603,8 +602,8 @@
               </button>
             </div>
           </article>`
-            )
-            .join("")
+          )
+          .join("")
         : '<div class="public-empty">هنوز اقامتگاه فعالی در پنل مدیریت تعریف نشده است.</div>';
 
       host.querySelectorAll("[data-select-accommodation]").forEach(b =>

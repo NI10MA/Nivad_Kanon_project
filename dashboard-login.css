@@ -1,13 +1,13 @@
 @font-face {
     font-family: "Vazirmatn";
     src: url("fonts/Vazirmatn-Regular.ttf") format("truetype"),
-         url("../fonts/Vazirmatn-Regular.ttf") format("truetype");
+        url("../fonts/Vazirmatn-Regular.ttf") format("truetype");
 }
 
 @font-face {
     font-family: "Lalezar";
     src: url("fonts/Lalezar-Regular.ttf") format("truetype"),
-         url("../fonts/Lalezar-Regular.ttf") format("truetype");
+        url("../fonts/Lalezar-Regular.ttf") format("truetype");
 }
 
 :root {
@@ -25,23 +25,19 @@
     --muted: #8993a2;
     --border: #e8edf4;
 
-    --gold-gradient: linear-gradient(
-        120deg,
-        #8d6816 0%,
-        #d4af37 25%,
-        #f5d76e 50%,
-        #d4af37 75%,
-        #8d6816 100%
-    );
+    --gold-gradient: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
 
-    --navy-gradient: linear-gradient(
-        120deg,
-        #101b35 0%,
-        #243b64 25%,
-        #526b94 50%,
-        #243b64 75%,
-        #101b35 100%
-    );
+    --navy-gradient: linear-gradient(120deg,
+            #101b35 0%,
+            #243b64 25%,
+            #526b94 50%,
+            #243b64 75%,
+            #101b35 100%);
 }
 
 * {
@@ -67,7 +63,7 @@ body {
     min-height: 100vh;
     display: flex;
     background:
-        radial-gradient(circle at 10% 10%, rgba(212,175,55,.045), transparent 25%),
+        radial-gradient(circle at 10% 10%, rgba(212, 175, 55, .045), transparent 25%),
         #f5f7fb;
 }
 
@@ -94,15 +90,13 @@ body {
     justify-content: center;
     gap: 12px;
     padding: 10px 5px 28px;
-    border-bottom: 1px solid rgba(255,255,255,.1);
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    border-bottom: 1px solid rgba(255, 255, 255, .1);
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -112,14 +106,12 @@ body {
 
 .sidebar-logo i {
     font-size: 30px;
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -128,7 +120,7 @@ body {
 .user-profile {
     text-align: center;
     padding: 28px 10px;
-    border-bottom: 1px solid rgba(255,255,255,.1);
+    border-bottom: 1px solid rgba(255, 255, 255, .1);
 }
 
 .user-avatar {
@@ -140,28 +132,24 @@ body {
     place-items: center;
     font-size: 35px;
     color: #fff;
-    background: linear-gradient(
-    135deg,
-    #303134 0%,
-    #595b5f 25%,
-    #909294 50%,
-    #d2d4d8 75%,
-    #313132 100%
-    );
+    background: linear-gradient(135deg,
+            #303134 0%,
+            #595b5f 25%,
+            #909294 50%,
+            #d2d4d8 75%,
+            #313132 100%);
     border: 3px solid var(--white);
-    box-shadow: 0 0 0 6px rgba(212,175,55,.1);
+    box-shadow: 0 0 0 6px rgba(212, 175, 55, .1);
 }
 
 .user-profile h3 {
     font-size: 16px;
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -188,14 +176,12 @@ body {
     gap: 13px;
     padding: 13px 16px;
     border-radius: 12px;
-    background: linear-gradient(
-    120deg,
-    #4e4d4b 0%,
-    #81807d 25%,
-    #edecea 50%,
-    #cfcecd 75%,
-    #6e6e6d 100%
-    );
+    background: linear-gradient(120deg,
+            #4e4d4b 0%,
+            #81807d 25%,
+            #edecea 50%,
+            #cfcecd 75%,
+            #6e6e6d 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -212,14 +198,12 @@ body {
 }
 
 .sidebar-menu a:hover {
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -229,7 +213,7 @@ body {
 .sidebar-menu a.active {
     color: var(--navy-dark);
     background: var(--gold-gradient);
-    box-shadow: 0 7px 20px rgba(212,175,55,.2);
+    box-shadow: 0 7px 20px rgba(212, 175, 55, .2);
     font-weight: 900;
 }
 
@@ -302,20 +286,18 @@ body {
     padding: 35px 40px;
     border-radius: 22px;
     background:
-    radial-gradient(circle at 10% 90%, rgba(212,175,55,.2), transparent 30%),
-    linear-gradient(
-    120deg,
-    #101b35 0%,
-    #243b64 25%,
-    #526b94 50%,
-    #243b64 75%,
-    #101b35 100%
-    );
+        radial-gradient(circle at 10% 90%, rgba(212, 175, 55, .2), transparent 30%),
+        linear-gradient(120deg,
+            #101b35 0%,
+            #243b64 25%,
+            #526b94 50%,
+            #243b64 75%,
+            #101b35 100%);
     color: white;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    box-shadow: 0 14px 35px rgba(16,27,53,.16);
+    box-shadow: 0 14px 35px rgba(16, 27, 53, .16);
 }
 
 .welcome-banner::before {
@@ -325,11 +307,11 @@ body {
     height: 250px;
     left: -80px;
     top: -130px;
-    border: 1px solid rgba(212,175,55,.35);
+    border: 1px solid rgba(212, 175, 55, .35);
     border-radius: 50%;
     box-shadow:
-        0 0 0 25px rgba(212,175,55,.04),
-        0 0 0 55px rgba(212,175,55,.03);
+        0 0 0 25px rgba(212, 175, 55, .04),
+        0 0 0 55px rgba(212, 175, 55, .03);
 }
 
 .welcome-text {
@@ -341,14 +323,12 @@ body {
     font-family: "Lalezar";
     font-weight: 400;
     font-size: clamp(25px, 3vw, 38px);
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -412,7 +392,7 @@ body {
 
 .stat-card:hover {
     transform: translateY(-6px);
-    border-color: rgba(212,175,55,.6);
+    border-color: rgba(212, 175, 55, .6);
     box-shadow: 0 12px 28px rgba(11, 9, 0, 0.945);
 }
 
@@ -426,18 +406,16 @@ body {
     color: var(--gold-light);
     background: var(--navy-gradient);
     font-size: 25px;
-    box-shadow: 0 5px 15px rgba(16,27,53,.15);
+    box-shadow: 0 5px 15px rgba(16, 27, 53, .15);
 }
 
 .stat-icon i {
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -470,12 +448,12 @@ body {
     border: 1px solid var(--border);
     border-radius: 19px;
     overflow: hidden;
-    box-shadow: 0 5px 22px rgba(16,27,53,.045);
+    box-shadow: 0 5px 22px rgba(16, 27, 53, .045);
     transition: .3s ease;
 }
 
 .content-card:hover {
-    box-shadow: 0 12px 30px rgba(16,27,53,.08);
+    box-shadow: 0 12px 30px rgba(16, 27, 53, .08);
 }
 
 .card-header {
@@ -497,14 +475,12 @@ body {
 
 .card-header h2 i {
     font-size: 20px;
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -530,10 +506,8 @@ body {
     width: 130px;
     height: 130px;
     border-radius: 50%;
-    background: conic-gradient(
-        #e7b201 0% var(--progress),
-        #e8edf4 var(--progress) 100%
-    );
+    background: conic-gradient(#e7b201 0% var(--progress),
+            #e8edf4 var(--progress) 100%);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -635,28 +609,24 @@ body {
 }
 
 .my-course--educational .course-info h3 {
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
 }
 
 .my-course--sports .course-info h3 {
-    background: linear-gradient(
-    120deg,
-    #101b35 0%,
-    #243b64 25%,
-    #526b94 50%,
-    #243b64 75%,
-    #101b35 100%
-    );
+    background: linear-gradient(120deg,
+            #101b35 0%,
+            #243b64 25%,
+            #526b94 50%,
+            #243b64 75%,
+            #101b35 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -674,14 +644,12 @@ body {
 }
 
 .course-image i {
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -711,27 +679,23 @@ body {
 }
 
 .my-course--educational .course-open-btn {
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     color: #101b35;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
 
 .my-course--sports .course-open-btn {
-    background: linear-gradient(
-    120deg,
-    #101b35 0%,
-    #243b64 25%,
-    #526b94 50%,
-    #243b64 75%,
-    #101b35 100%
-    );
+    background: linear-gradient(120deg,
+            #101b35 0%,
+            #243b64 25%,
+            #526b94 50%,
+            #243b64 75%,
+            #101b35 100%);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
@@ -879,26 +843,22 @@ body {
 ========================================== */
 
 .course-modal--educational .course-modal__icon {
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     color: #fff;
 }
 
 .course-modal--sports .course-modal__icon {
-    background: linear-gradient(
-    120deg,
-    #101b35 0%,
-    #243b64 25%,
-    #526b94 50%,
-    #243b64 75%,
-    #101b35 100%
-    );
+    background: linear-gradient(120deg,
+            #101b35 0%,
+            #243b64 25%,
+            #526b94 50%,
+            #243b64 75%,
+            #101b35 100%);
     color: #fff;
 }
 
@@ -963,14 +923,12 @@ body.modal-open {
     width: 39px;
     height: 39px;
     border-radius: 11px;
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     color: #fff;
     font-size: 17px;
 }
@@ -978,14 +936,12 @@ body.modal-open {
 /* Course Icon - Sports (Blue) */
 
 .course-modal--sports .course-option__icon {
-    background: linear-gradient(
-    120deg,
-    #101b35 0%,
-    #243b64 25%,
-    #526b94 50%,
-    #243b64 75%,
-    #101b35 100%
-    );
+    background: linear-gradient(120deg,
+            #101b35 0%,
+            #243b64 25%,
+            #526b94 50%,
+            #243b64 75%,
+            #101b35 100%);
 }
 
 /* Course Name */
@@ -1026,34 +982,28 @@ body.modal-open {
     box-shadow: 0 3px 12px rgba(190, 147, 28, 0.09);
 }
 
-.course-option__checkbox:checked
-    ~ .course-option__check {
+.course-option__checkbox:checked~.course-option__check {
     border-color: #c49a23;
     color: #ffffff;
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-    );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
 }
 
 /* Sports Selected Checkbox - Blue */
 
-.course-modal--sports .course-option__checkbox:checked
-    ~ .course-option__check {
+.course-modal--sports .course-option__checkbox:checked~.course-option__check {
     border-color: #31558c;
     color: #ffffff;
-    background: linear-gradient(
-    120deg,
-    #101b35 0%,
-    #243b64 25%,
-    #526b94 50%,
-    #243b64 75%,
-    #101b35 100%
-    );
+    background: linear-gradient(120deg,
+            #101b35 0%,
+            #243b64 25%,
+            #526b94 50%,
+            #243b64 75%,
+            #101b35 100%);
 }
 
 /* Keyboard Focus */
@@ -1204,7 +1154,7 @@ body.modal-open {
     margin: 0;
 }
 
-.attendance-card .card-header > i {
+.attendance-card .card-header>i {
     color: #d4af37;
     font-size: 22px;
 }
@@ -1429,7 +1379,7 @@ body.modal-open {
     min-width: 0;
 }
 
-.dashboard-content > * {
+.dashboard-content>* {
     min-width: 0;
 }
 

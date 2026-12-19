@@ -159,7 +159,7 @@
             button.disabled = true;
             try {
                 await fetch("/api/auth/me/", { credentials: "same-origin" });
-                const token = ((function(){try{return document.cookie||""}catch(_){return ""}})().match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || "";
+                const token = ((function () { try { return document.cookie || "" } catch (_) { return "" } })().match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || "";
                 const response = await fetch("/api/auth/register/", {
                     method: "POST",
                     credentials: "same-origin",
@@ -209,7 +209,7 @@
             button.disabled = true;
             try {
                 await fetch("/api/auth/me/", { credentials: "same-origin" });
-                const token = ((function(){try{return document.cookie||""}catch(_){return ""}})().match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || "";
+                const token = ((function () { try { return document.cookie || "" } catch (_) { return "" } })().match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || "";
                 const response = await fetch("/api/auth/login/", {
                     method: "POST",
                     credentials: "same-origin",
@@ -247,7 +247,7 @@
                 sendOtpBtn.disabled = true;
                 try {
                     await fetch("/api/auth/me/", { credentials: "same-origin" });
-                    const token = ((function(){try{return document.cookie||""}catch(_){return ""}})().match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || "";
+                    const token = ((function () { try { return document.cookie || "" } catch (_) { return "" } })().match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || "";
                     const response = await fetch("/api/auth/password-reset/request/", {
                         method: "POST",
                         credentials: "same-origin",
@@ -291,7 +291,7 @@
             if (confirmResetBtn) confirmResetBtn.disabled = true;
             try {
                 await fetch("/api/auth/me/", { credentials: "same-origin" });
-                const token = ((function(){try{return document.cookie||""}catch(_){return ""}})().match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || "";
+                const token = ((function () { try { return document.cookie || "" } catch (_) { return "" } })().match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || "";
                 const response = await fetch("/api/auth/password-reset/confirm/", {
                     method: "POST",
                     credentials: "same-origin",

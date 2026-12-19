@@ -50,7 +50,7 @@
     const headers = { Accept: "application/json" };
     const response = await fetch(API + path, { ...options, method, headers, credentials: "same-origin" });
     let data = {};
-    try { data = await response.json(); } catch (_) {}
+    try { data = await response.json(); } catch (_) { }
     if (!response.ok) throw new Error(data.error || `خطای سرور (${response.status})`);
     return data;
   }
@@ -72,7 +72,7 @@
           link.innerHTML = `<i class="fa-regular fa-user"></i><span>پنل کاربری (${name})</span>`;
         }
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function openCourseDialog(course) {

@@ -531,7 +531,7 @@
                     headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
                     body: "{}"
                 });
-            } catch (_) {}
+            } catch (_) { }
             window.location.href = "Login.html?mode=login";
         });
     }

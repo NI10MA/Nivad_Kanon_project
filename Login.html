@@ -29,23 +29,11 @@
                 <!-- Tabs -->
                 <div class="auth-tabs" role="tablist">
 
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected="true"
-                        class="auth-tab active"
-                        id="signupTab"
-                    >
+                    <button type="button" role="tab" aria-selected="true" class="auth-tab active" id="signupTab">
                         ثبت‌ نام
                     </button>
 
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected="false"
-                        class="auth-tab"
-                        id="loginTab"
-                    >
+                    <button type="button" role="tab" aria-selected="false" class="auth-tab" id="loginTab">
                         ورود
                     </button>
 
@@ -61,57 +49,39 @@
 
                     <div class="form-group">
                         <label for="signupUsername">نام کاربری</label>
-                        <input
-                            type="text"
-                            id="signupUsername"
-                            placeholder="حروف انگلیسی، عدد یا زیرخط (۳ تا ۲۴ کاراکتر)"
-                            minlength="3"
-                            maxlength="24"
-                            autocomplete="username"
-                            dir="ltr"
-                            required
-                        >
+                        <input type="text" id="signupUsername"
+                            placeholder="حروف انگلیسی، عدد یا زیرخط (۳ تا ۲۴ کاراکتر)" minlength="3" maxlength="24"
+                            autocomplete="username" dir="ltr" required>
                     </div>
 
                     <div class="form-group">
                         <label for="signupFullName">نام و نام خانوادگی</label>
-                        <input type="text" id="signupFullName" placeholder="نام و نام خانوادگی دانش‌آموز" maxlength="120" autocomplete="name" required>
+                        <input type="text" id="signupFullName" placeholder="نام و نام خانوادگی دانش‌آموز"
+                            maxlength="120" autocomplete="name" required>
                     </div>
 
                     <div class="form-group">
                         <label for="signupNationalCode">کد ملی دانش‌آموز (اختیاری - جهت اتصال خودکار دوره‌ها)</label>
-                        <input type="text" id="signupNationalCode" placeholder="۱۰ رقم بدون خط تیره" maxlength="10" dir="ltr">
+                        <input type="text" id="signupNationalCode" placeholder="۱۰ رقم بدون خط تیره" maxlength="10"
+                            dir="ltr">
                     </div>
 
                     <div class="form-group">
                         <label for="signupPhone">شماره تماس والدین (پدر یا مادر)</label>
-                        <input type="tel" id="signupPhone" placeholder="09xxxxxxxxx" maxlength="20" autocomplete="tel" dir="ltr" required>
+                        <input type="tel" id="signupPhone" placeholder="09xxxxxxxxx" maxlength="20" autocomplete="tel"
+                            dir="ltr" required>
                     </div>
 
                     <div class="form-group">
                         <label for="signupPassword">رمز عبور</label>
-                        <input
-                            type="password"
-                            id="signupPassword"
-                            placeholder="حداقل ۸ کاراکتر"
-                            minlength="8"
-                            autocomplete="new-password"
-                            dir="ltr"
-                            required
-                        >
+                        <input type="password" id="signupPassword" placeholder="حداقل ۸ کاراکتر" minlength="8"
+                            autocomplete="new-password" dir="ltr" required>
                     </div>
 
                     <div class="form-group">
                         <label for="confirmPassword">تکرار رمز عبور</label>
-                        <input
-                            type="password"
-                            id="confirmPassword"
-                            placeholder="رمز عبور را دوباره وارد کنید"
-                            minlength="8"
-                            autocomplete="new-password"
-                            dir="ltr"
-                            required
-                        >
+                        <input type="password" id="confirmPassword" placeholder="رمز عبور را دوباره وارد کنید"
+                            minlength="8" autocomplete="new-password" dir="ltr" required>
                     </div>
 
                     <button type="submit" class="submit-button">
@@ -139,26 +109,14 @@
 
                     <div class="form-group">
                         <label for="loginUsername">نام کاربری</label>
-                        <input
-                            type="text"
-                            id="loginUsername"
-                            placeholder="نام کاربری خود را وارد کنید"
-                            autocomplete="username"
-                            dir="ltr"
-                            required
-                        >
+                        <input type="text" id="loginUsername" placeholder="نام کاربری خود را وارد کنید"
+                            autocomplete="username" dir="ltr" required>
                     </div>
 
                     <div class="form-group">
                         <label for="loginPassword">رمز عبور</label>
-                        <input
-                            type="password"
-                            id="loginPassword"
-                            placeholder="رمز عبور خود را وارد کنید"
-                            autocomplete="current-password"
-                            dir="ltr"
-                            required
-                        >
+                        <input type="password" id="loginPassword" placeholder="رمز عبور خود را وارد کنید"
+                            autocomplete="current-password" dir="ltr" required>
                     </div>
 
                     <button type="submit" class="submit-button">
@@ -194,27 +152,14 @@
                     <div id="resetStep1">
                         <div class="form-group">
                             <label for="resetUsername">نام کاربری</label>
-                            <input
-                                type="text"
-                                id="resetUsername"
-                                placeholder="نام کاربری خود را وارد کنید"
-                                autocomplete="username"
-                                dir="ltr"
-                                required
-                            >
+                            <input type="text" id="resetUsername" placeholder="نام کاربری خود را وارد کنید"
+                                autocomplete="username" dir="ltr" required>
                         </div>
 
                         <div class="form-group">
                             <label for="resetPhone">شماره موبایل ثبت‌شده (والدین)</label>
-                            <input
-                                type="tel"
-                                id="resetPhone"
-                                placeholder="09xxxxxxxxx"
-                                maxlength="20"
-                                autocomplete="tel"
-                                dir="ltr"
-                                required
-                            >
+                            <input type="tel" id="resetPhone" placeholder="09xxxxxxxxx" maxlength="20"
+                                autocomplete="tel" dir="ltr" required>
                         </div>
 
                         <button type="button" id="sendOtpBtn" class="submit-button">
@@ -225,39 +170,21 @@
                     <div id="resetStep2" class="hidden">
                         <div class="form-group">
                             <label for="resetOtp">کد تأیید ۶ رقمی پیامک‌شده</label>
-                            <input
-                                type="text"
-                                id="resetOtp"
-                                placeholder="123456"
-                                maxlength="6"
-                                inputmode="numeric"
-                                autocomplete="one-time-code"
-                                dir="ltr"
-                            >
+                            <input type="text" id="resetOtp" placeholder="123456" maxlength="6" inputmode="numeric"
+                                autocomplete="one-time-code" dir="ltr">
                         </div>
 
                         <div class="form-group">
                             <label for="resetNewPassword">رمز عبور جدید</label>
-                            <input
-                                type="password"
-                                id="resetNewPassword"
-                                placeholder="حداقل ۸ کاراکتر شامل حرف و عدد"
-                                minlength="8"
-                                autocomplete="new-password"
-                                dir="ltr"
-                            >
+                            <input type="password" id="resetNewPassword" placeholder="حداقل ۸ کاراکتر شامل حرف و عدد"
+                                minlength="8" autocomplete="new-password" dir="ltr">
                         </div>
 
                         <div class="form-group">
                             <label for="resetConfirmPassword">تکرار رمز عبور جدید</label>
-                            <input
-                                type="password"
-                                id="resetConfirmPassword"
-                                placeholder="رمز عبور جدید را دوباره وارد کنید"
-                                minlength="8"
-                                autocomplete="new-password"
-                                dir="ltr"
-                            >
+                            <input type="password" id="resetConfirmPassword"
+                                placeholder="رمز عبور جدید را دوباره وارد کنید" minlength="8"
+                                autocomplete="new-password" dir="ltr">
                         </div>
 
                         <button type="submit" id="confirmResetBtn" class="submit-button">
@@ -287,4 +214,5 @@
     </main>
 
 </body>
+
 </html>

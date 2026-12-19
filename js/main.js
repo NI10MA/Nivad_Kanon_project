@@ -21,18 +21,18 @@
 
   /* ---------- مسیر پوشه‌ها و تعداد دقیق فریم‌های موجود در هر پوشه ---------- */
   const CLIPS = {
-    earth:  { dir: 'frames/earth/',  count: 122 },   // کره زمین تا سردر آموزشگاه (001..178)
+    earth: { dir: 'frames/earth/', count: 122 },   // کره زمین تا سردر آموزشگاه (001..178)
     stairs: { dir: 'frames/stairs/', count: 192 },   // بالا رفتن از پله‌ها (001..154)
-    hall:   { dir: 'frames/hall/',   count: 233 }    // درهای شیشه‌ای تا سالن اصلی (001..152)
+    hall: { dir: 'frames/hall/', count: 233 }    // درهای شیشه‌ای تا سالن اصلی (001..152)
   };
 
   /* ---------- «هر چند فریم در یک صفحه اسکرول» ----------
      عدد بزرگ‌تر = فریم‌ها سریع‌تر رد میشن (اسکرول کوتاه‌تر)
      عدد کوچک‌تر = حرکت آروم‌تر و سینمایی‌تر (اسکرول بلندتر)     */
   const FRAMES_PER_SCREEN = {
-    earth:  55,
+    earth: 55,
     stairs: 70,
-    hall:   55
+    hall: 55
   };
 
   /* ---------- مکث‌ها: تصویر چند لحظه ثابت میمونه تا کاربر خوب ببینه ----------
@@ -42,22 +42,22 @@
 
   /* ---------- نرمی اسکرول ---------- */
   const SMOOTH = 0.08;      // چرخ ماوس: ۰.۰۵ خیلی نرم‌تر و کندتر … ۰.۲ تندتر
-  const SCRUB  = 0.8;       // دنبال کردن اسکرول توسط تصویر (ثانیه): بیشتر = لطیف‌تر
+  const SCRUB = 0.8;       // دنبال کردن اسکرول توسط تصویر (ثانیه): بیشتر = لطیف‌تر
 
   /* ---------- مدت هر مرحله روی تایم‌لاین (۱ واحد = یک ارتفاع صفحه اسکرول) ---------- */
-  const T_EARTH  = (CLIPS.earth.count  - 1) / FRAMES_PER_SCREEN.earth;
-  const T_LINK   = 0.4;                                              // محو شدن سردر به ابتدای پله‌ها
+  const T_EARTH = (CLIPS.earth.count - 1) / FRAMES_PER_SCREEN.earth;
+  const T_LINK = 0.4;                                              // محو شدن سردر به ابتدای پله‌ها
   const T_STAIRS = (CLIPS.stairs.count - 1) / FRAMES_PER_SCREEN.stairs;
-  const T_DOOR   = 0.45;                                             // عبور از در اصلی به درهای شیشه‌ای
-  const T_HALL   = (CLIPS.hall.count   - 1) / FRAMES_PER_SCREEN.hall;
+  const T_DOOR = 0.45;                                             // عبور از در اصلی به درهای شیشه‌ای
+  const T_HALL = (CLIPS.hall.count - 1) / FRAMES_PER_SCREEN.hall;
 
   // نقطه شروع هر مرحله روی تایم‌لاین
-  const AT_LINK       = T_EARTH + HOLD_SIGN;       // شروع محو شدن سردر به پله‌ها
-  const AT_STAIRS     = AT_LINK + T_LINK;          // شروع بالا رفتن از پله‌ها
+  const AT_LINK = T_EARTH + HOLD_SIGN;       // شروع محو شدن سردر به پله‌ها
+  const AT_STAIRS = AT_LINK + T_LINK;          // شروع بالا رفتن از پله‌ها
   const AT_STAIRS_END = AT_STAIRS + T_STAIRS;      // رسیدن به در اصلی
-  const AT_DOOR       = AT_STAIRS_END + HOLD_DOOR; // شروع عبور از در
-  const AT_HALL       = AT_DOOR + T_DOOR;          // شروع قدم زدن در سالن
-  const T_TOTAL       = AT_HALL + T_HALL;
+  const AT_DOOR = AT_STAIRS_END + HOLD_DOOR; // شروع عبور از در
+  const AT_HALL = AT_DOOR + T_DOOR;          // شروع قدم زدن در سالن
+  const T_TOTAL = AT_HALL + T_HALL;
 
   // بازه نمایش هر تیتر [شروع، پایان]
   const CAPTION_RANGES = [
@@ -72,26 +72,26 @@
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- المان‌ها ---------- */
-  const hero      = document.getElementById('hero');
-  const canvas    = document.getElementById('stage');
-  const ctx       = canvas.getContext('2d', { alpha: false });
-  const loader    = document.getElementById('loader');
+  const hero = document.getElementById('hero');
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const loader = document.getElementById('loader');
   const loaderBar = document.getElementById('loaderBar');
   const loaderTxt = document.getElementById('loaderText');
-  const hint      = document.getElementById('hint');
-  const hintText  = document.getElementById('hintText');
-  const captions  = [...document.querySelectorAll('.caption')];
-  const header    = document.getElementById('siteHeader');
-  const burger    = document.getElementById('burger');
-  const nav       = document.getElementById('mainNav');
+  const hint = document.getElementById('hint');
+  const hintText = document.getElementById('hintText');
+  const captions = [...document.querySelectorAll('.caption')];
+  const header = document.getElementById('siteHeader');
+  const burger = document.getElementById('burger');
+  const nav = document.getElementById('mainNav');
 
   /* ---------- وضعیتی که gsap کنترل میکنه ---------- */
   const st = {
-    earth:  0,   // شماره فریم کره زمین
-    link:   0,   // ۰ → ۱  محو شدن از سردر به ابتدای پله‌ها
+    earth: 0,   // شماره فریم کره زمین
+    link: 0,   // ۰ → ۱  محو شدن از سردر به ابتدای پله‌ها
     stairs: 0,   // شماره فریم پله‌ها
-    push:   0,   // ۰ → ۱  عبور دوربین از در اصلی به درهای شیشه‌ای
-    hall:   0    // شماره فریم سالن
+    push: 0,   // ۰ → ۱  عبور دوربین از در اصلی به درهای شیشه‌ای
+    hall: 0    // شماره فریم سالن
   };
 
   let dirty = true;          // یعنی canvas باید دوباره کشیده بشه
@@ -99,21 +99,21 @@
   let tl = null;             // تایم‌لاین اسکرول
 
   /* ---------- توابع کمکی ---------- */
-  const clamp   = (v, a, b) => Math.min(b, Math.max(a, v));
-  const smooth  = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const easeOut = t => 1 - Math.pow(1 - t, 3);
-  const fa      = n => Number(n).toLocaleString('fa-IR');          // عدد فارسی
-  const pad3    = n => String(n).padStart(3, '0');                 // ۱ → 001
+  const fa = n => Number(n).toLocaleString('fa-IR');          // عدد فارسی
+  const pad3 = n => String(n).padStart(3, '0');                 // ۱ → 001
   const invalidate = () => { dirty = true; };
 
   /* ==========================================================
      لود و دیکود فریم‌ها
      ========================================================== */
-  const store   = { earth: [], stairs: [], hall: [] };
-  const cache   = { earth: new Map(), stairs: new Map(), hall: new Map() };
+  const store = { earth: [], stairs: [], hall: [] };
+  const cache = { earth: new Map(), stairs: new Map(), hall: new Map() };
   const pending = { earth: new Set(), stairs: new Set(), hall: new Set() };
   const lastPos = { earth: 0, stairs: 0, hall: 0 };
-  const dirOf   = { earth: 1, stairs: 1, hall: 1 };
+  const dirOf = { earth: 1, stairs: 1, hall: 1 };
 
   function loadFrame(key, i) {
     const url = `${CLIPS[key].dir}${pad3(i + 1)}.webp`;
@@ -165,7 +165,7 @@
     inflight++;
     return createImageBitmap(src)
       .then(bm => { cache[key].set(i, bm); })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => { pending[key].delete(i); inflight--; invalidate(); });
   }
 
@@ -185,7 +185,7 @@
     lastPos[key] = f;
 
     const span = active ? 16 : 2;
-    const tail = active ? 6  : 1;
+    const tail = active ? 6 : 1;
     let lo = c - (dirOf[key] > 0 ? tail : span);
     let hi = c + (dirOf[key] > 0 ? span : tail) + 1;
 
@@ -228,10 +228,10 @@
     const iw = img.naturalWidth || img.width;
     const ih = img.naturalHeight || img.height;
     const cw = canvas.width, ch = canvas.height;
-    const r  = Math.max(cw / iw, ch / ih);
-    const bw = iw * r,  bh = ih * r;
+    const r = Math.max(cw / iw, ch / ih);
+    const bw = iw * r, bh = ih * r;
     const bx = (cw - bw) / 2, by = (ch - bh) / 2;
-    const ax = ox * cw,       ay = oy * ch;
+    const ax = ox * cw, ay = oy * ch;
     ctx.globalAlpha = alpha;
     ctx.drawImage(img, ax - (ax - bx) * zoom, ay - (ay - by) * zoom, bw * zoom, bh * zoom);
     ctx.globalAlpha = 1;
@@ -256,14 +256,14 @@
   function render() {
     dirty = false;
 
-    const hallA      = smooth(0.3, 0.98, st.push);
-    const showEarth  = st.link < 0.999;
+    const hallA = smooth(0.3, 0.98, st.push);
+    const showEarth = st.link < 0.999;
     const showStairs = st.link > 0.002 && hallA < 0.999;
-    const showHall   = hallA > 0.002;
+    const showHall = hallA > 0.002;
 
-    warm('earth',  st.earth,  showEarth);
+    warm('earth', st.earth, showEarth);
     warm('stairs', st.stairs, showStairs);
-    warm('hall',   st.hall,   showHall);
+    warm('hall', st.hall, showHall);
 
     if ((showEarth && !cache.earth.size) || (showStairs && !cache.stairs.size) || (showHall && !cache.hall.size)) {
       setTimeout(invalidate, 40);

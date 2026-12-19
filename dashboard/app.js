@@ -365,12 +365,14 @@ function openPosPaymentDialog(onDone) {
     headerHtml: `<div class="card" style="margin-bottom:12px;background:#f0fdf4;border-color:#86efac;font-size:13px">این پرداخت مستقیماً در گزارشات مالی به عنوان <strong>ورودی دستگاه پوز محلی (POS)</strong> محاسبه می‌شود.</div>`,
     fields: [
       { name: "title", label: "شرح پرداخت (مثلاً رزرو سالن ورزشی / شهریه دوره)", required: true, full: true },
-      { name: "target_type", label: "منبع درآمد", type: "select", required: true, options: [
-        { value: "hall", label: "رزرو سالن" },
-        { value: "stay", label: "رزرو خوابگاه" },
-        { value: "course", label: "شهریه دوره" },
-        { value: "other", label: "سایر درآمدها" },
-      ] },
+      {
+        name: "target_type", label: "منبع درآمد", type: "select", required: true, options: [
+          { value: "hall", label: "رزرو سالن" },
+          { value: "stay", label: "رزرو خوابگاه" },
+          { value: "course", label: "شهریه دوره" },
+          { value: "other", label: "سایر درآمدها" },
+        ]
+      },
       { name: "payer_name", label: "نام پرداخت‌کننده / متقاضی", required: true },
       { name: "payer_phone", label: "شماره تماس", ltr: true },
       { name: "base_amount", label: "مبلغ پایه (تومان)", type: "number", required: true, min: 1 },
@@ -511,11 +513,13 @@ async function viewBookings(host) {
     ],
     fields: () => {
       const f = [
-        { name: "hall", label: "نوع سالن", type: "select", required: true, options: [
-          { value: "سالن اجتماعات", label: "سالن اجتماعات" },
-          { value: "سالن کنفرانس", label: "سالن کنفرانس" },
-          { value: "سالن ورزشی", label: "سالن ورزشی" },
-        ] },
+        {
+          name: "hall", label: "نوع سالن", type: "select", required: true, options: [
+            { value: "سالن اجتماعات", label: "سالن اجتماعات" },
+            { value: "سالن کنفرانس", label: "سالن کنفرانس" },
+            { value: "سالن ورزشی", label: "سالن ورزشی" },
+          ]
+        },
         { name: "event_title", label: "عنوان برنامه / رویداد", required: true },
         { name: "full_name", label: "نام و نام خانوادگی متقاضی", required: true },
         { name: "national_code", label: "کد ملی", ltr: true },
@@ -573,11 +577,13 @@ async function viewCourses(host) {
       { name: "fee", label: "شهریه دوره (تومان)", type: "number", min: 0 },
       { name: "start_date", label: "تاریخ شروع (شمسی)", type: "date" },
       { name: "end_date", label: "تاریخ پایان (شمسی)", type: "date" },
-      { name: "course_status", label: "وضعیت برگزاری دوره", type: "select", required: true, options: [
-        { value: "active", label: "فعال / در حال برگزاری" },
-        { value: "completed", label: "برگزار شده" },
-        { value: "cancelled", label: "لغو شده" },
-      ] },
+      {
+        name: "course_status", label: "وضعیت برگزاری دوره", type: "select", required: true, options: [
+          { value: "active", label: "فعال / در حال برگزاری" },
+          { value: "completed", label: "برگزار شده" },
+          { value: "cancelled", label: "لغو شده" },
+        ]
+      },
       { name: "color", label: "رنگ کارت در سایت", type: "select", required: true, options: Object.entries(LABELS.color).map(([value, label]) => ({ value, label })) },
       { name: "is_active", label: "فعال (نمایش در سایت)", type: "checkbox" },
       { name: "description", label: "توضیحات", type: "textarea", full: true },
@@ -600,7 +606,7 @@ async function viewEnrollments(host) {
   const courses = await api.list("courses");
   let users = [];
   if (hasPerm("users")) {
-    try { users = await api.list("users"); } catch (_) {}
+    try { users = await api.list("users"); } catch (_) { }
   }
   const courseOpts = courses.map(c => ({ value: c.id, label: c.title }));
   const studentUsers = users.filter(u => u.role !== "admin");
@@ -870,10 +876,12 @@ function viewInstructors(host) {
     columns: cols,
     fields: [
       { name: "full_name", label: "نام و نام خانوادگی", required: true },
-      { name: "employment_type", label: "نوع همکاری / استخدام", type: "select", required: true, options: [
-        { value: "official_moe", label: "مربی رسمی آموزش و پرورش" },
-        { value: "contractual", label: "مربی قراردادی" },
-      ] },
+      {
+        name: "employment_type", label: "نوع همکاری / استخدام", type: "select", required: true, options: [
+          { value: "official_moe", label: "مربی رسمی آموزش و پرورش" },
+          { value: "contractual", label: "مربی قراردادی" },
+        ]
+      },
       { name: "specialty", label: "تخصص" },
       { name: "phone", label: "تلفن", type: "tel", ltr: true },
       { name: "is_active", label: "فعال", type: "checkbox" },
@@ -1030,12 +1038,14 @@ async function viewContracts(host) {
         ],
         fields: [
           { name: "title", label: "عنوان قالب قرارداد", required: true, full: true },
-          { name: "target_type", label: "مربوط به بخش", type: "select", required: true, options: [
-            { value: "hall", label: "رزرو سالن (اجتماعات / کنفرانس / ورزشی)" },
-            { value: "stay", label: "رزرو خوابگاه و اقامتگاه" },
-            { value: "course", label: "دوره‌های آموزشی / ورزشی" },
-            { value: "general", label: "عمومی (همه بخش‌ها)" },
-          ] },
+          {
+            name: "target_type", label: "مربوط به بخش", type: "select", required: true, options: [
+              { value: "hall", label: "رزرو سالن (اجتماعات / کنفرانس / ورزشی)" },
+              { value: "stay", label: "رزرو خوابگاه و اقامتگاه" },
+              { value: "course", label: "دوره‌های آموزشی / ورزشی" },
+              { value: "general", label: "عمومی (همه بخش‌ها)" },
+            ]
+          },
           { name: "is_active", label: "قالب فعال است", type: "checkbox" },
           { name: "body", label: "متن کامل قرارداد (نوشته مدیر)", type: "textarea", required: true, full: true, rows: 10 },
         ],
@@ -1106,8 +1116,8 @@ async function viewDiscounts(host) {
           label: "نتیجه نهایی",
           cell: r => r.status === "approved"
             ? `<strong style="color:#15803d">${toman(r.approved_amount)}</strong>${r.approved_percent ? ` (${fa(r.approved_percent)}٪)` : ""}` +
-              (r.higher_authority_ref ? `<div class="muted" style="font-size:11px">شماره مجوز بالاتر: ${esc(r.higher_authority_ref)}</div>` : "") +
-              `<div class="muted" style="font-size:11px">ثبت‌کننده: ${esc(r.reviewed_by_name)}</div>`
+            (r.higher_authority_ref ? `<div class="muted" style="font-size:11px">شماره مجوز بالاتر: ${esc(r.higher_authority_ref)}</div>` : "") +
+            `<div class="muted" style="font-size:11px">ثبت‌کننده: ${esc(r.reviewed_by_name)}</div>`
             : r.status === "rejected"
               ? `<span class="muted">رد توسط ${esc(r.reviewed_by_name)}</span>`
               : "<span class='muted'>در انتظار تصمیم</span>",
@@ -1205,7 +1215,7 @@ async function viewPayments(host) {
         `<div class="toolbar"><span class="muted">${fa(items.length)} تراکنش مالی</span><span class="spacer"></span>` +
         (canWriteFin
           ? `<button class="btn" id="newPosBtn" type="button">+ ثبت پرداخت دستگاه پوز محلی (POS)</button> ` +
-            `<button class="btn btn--primary" id="newTxBtn" type="button">+ ثبت تراکنش / قسط‌بندی جدید</button>`
+          `<button class="btn btn--primary" id="newTxBtn" type="button">+ ثبت تراکنش / قسط‌بندی جدید</button>`
           : `<span class="badge badge--warn">دسترسی نظارتی (فقط خواندنی)</span>`) +
         `</div>` +
         tableHTML([
@@ -1220,9 +1230,9 @@ async function viewPayments(host) {
           return (r.remaining_amount > 0 && r.installments_count === 0
             ? `<button class="btn btn--sm" data-split="${r.id}" type="button">قسط‌بندی</button> `
             : "") +
-          (r.status !== "paid"
-            ? `<button class="btn btn--sm btn--primary" data-mark-paid="${r.id}" type="button">تسویه کامل</button>`
-            : `<span class="muted" style="font-size:12px">تسویه شده</span>`);
+            (r.status !== "paid"
+              ? `<button class="btn btn--sm btn--primary" data-mark-paid="${r.id}" type="button">تسویه کامل</button>`
+              : `<span class="muted" style="font-size:12px">تسویه شده</span>`);
         });
 
       if ($("#newPosBtn", tabHost)) $("#newPosBtn", tabHost).onclick = () => openPosPaymentDialog(() => show("tx"));
@@ -1569,11 +1579,11 @@ async function viewOverview(host) {
 
   const expertNotice = finSum
     ? `<section class="card" style="margin-bottom:14px"><h2>خلاصه وضعیت مالی (فقط در حد اطلاع کارشناس)</h2>` +
-      `<div class="grid kpis" style="margin-top:8px">` +
-      kpi("رزرو سالن تسویه‌شده", fa(finSum.paid_bookings), `${fa(finSum.unpaid_bookings)} مورد در انتظار پرداخت`) +
-      kpi("رزرو خوابگاه تسویه‌شده", fa(finSum.paid_stays), `${fa(finSum.unpaid_stays)} مورد در انتظار پرداخت`) +
-      kpi("تخفیف‌های در انتظار بررسی", fa(finSum.pending_discounts), "تصمیم‌گیری توسط مدیر کانون / مسئولان بالاتر") +
-      `</div></section>`
+    `<div class="grid kpis" style="margin-top:8px">` +
+    kpi("رزرو سالن تسویه‌شده", fa(finSum.paid_bookings), `${fa(finSum.unpaid_bookings)} مورد در انتظار پرداخت`) +
+    kpi("رزرو خوابگاه تسویه‌شده", fa(finSum.paid_stays), `${fa(finSum.unpaid_stays)} مورد در انتظار پرداخت`) +
+    kpi("تخفیف‌های در انتظار بررسی", fa(finSum.pending_discounts), "تصمیم‌گیری توسط مدیر کانون / مسئولان بالاتر") +
+    `</div></section>`
     : "";
 
   host.innerHTML =
@@ -1969,7 +1979,7 @@ function openPasswordResetModal() {
     const btn = e.target.querySelector('[type="submit"]');
     btn.disabled = true;
     try {
-      await api.me().catch(() => {});
+      await api.me().catch(() => { });
       const res = await api.requestPasswordReset(fd.username.trim(), fd.phone.trim());
       savedUser = fd.username.trim();
       msg.style.color = "#15803d";
@@ -2100,7 +2110,7 @@ $("#gateForm").addEventListener("submit", async e => {
 const forgotBtn = $("#forgotPassBtn");
 if (forgotBtn) forgotBtn.onclick = openPasswordResetModal;
 
-$("#logoutBtn").onclick = async () => { try { await api.logout(); } catch (e) {} showGate(); };
+$("#logoutBtn").onclick = async () => { try { await api.logout(); } catch (e) { } showGate(); };
 $("#resetDemo").onclick = async () => {
   if (await confirmBox("همه تغییرات شما پاک و داده‌های نمونه دوباره ساخته شود؟", "بازنشانی")) {
     DemoAPI.reset();

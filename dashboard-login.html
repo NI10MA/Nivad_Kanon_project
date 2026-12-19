@@ -100,10 +100,12 @@
                 </div>
 
                 <div class="topbar-actions">
-                    <a href="index.html" class="topbar-link-btn" title="بازگشت به صفحه اصلی سایت" aria-label="صفحه اصلی سایت">
+                    <a href="index.html" class="topbar-link-btn" title="بازگشت به صفحه اصلی سایت"
+                        aria-label="صفحه اصلی سایت">
                         <i class="fa-solid fa-house"></i>
                     </a>
-                    <button type="button" id="refreshDashboardBtn" title="به‌روزرسانی اطلاعات" aria-label="به‌روزرسانی اطلاعات">
+                    <button type="button" id="refreshDashboardBtn" title="به‌روزرسانی اطلاعات"
+                        aria-label="به‌روزرسانی اطلاعات">
                         <i class="fa-solid fa-rotate-right"></i>
                     </button>
                 </div>
@@ -175,158 +177,68 @@
 
             <!-- DASHBOARD CONTENT -->
             <section class="dashboard-content">
-                
-            <!-- MY COURSES -->
-            <div class="content-card courses-card" id="myCoursesSection">
 
-                <!-- Card Header -->
-                <div class="card-header">
-                    <h2>
-                        <i class="fa-solid fa-graduation-cap"></i>
-                        دوره‌های من
-                    </h2>
-                    <a href="courses.html">مشاهده همه دوره‌ها ←</a>
-                </div>
+                <!-- MY COURSES -->
+                <div class="content-card courses-card" id="myCoursesSection">
 
-                <!-- Course List -->
-                <div class="course-list" style="padding: 18px;">
-
-                    <!-- Educational Courses -->
-                    <div class="my-course my-course--educational">
-
-                        <div class="course-image">
+                    <!-- Card Header -->
+                    <div class="card-header">
+                        <h2>
                             <i class="fa-solid fa-graduation-cap"></i>
-                        </div>
+                            دوره‌های من
+                        </h2>
+                        <a href="courses.html">مشاهده همه دوره‌ها ←</a>
+                    </div>
 
-                        <div class="course-info">
-                            <div>
-                                <h3>دوره‌های آموزشی فعال</h3>
-                                <div class="enrolled-tags" id="enrolledEducationalList">
-                                    <span class="enrolled-empty">در حال بارگذاری دوره‌های آموزشی…</span>
+                    <!-- Course List -->
+                    <div class="course-list" style="padding: 18px;">
+
+                        <!-- Educational Courses -->
+                        <div class="my-course my-course--educational">
+
+                            <div class="course-image">
+                                <i class="fa-solid fa-graduation-cap"></i>
+                            </div>
+
+                            <div class="course-info">
+                                <div>
+                                    <h3>دوره‌های آموزشی فعال</h3>
+                                    <div class="enrolled-tags" id="enrolledEducationalList">
+                                        <span class="enrolled-empty">در حال بارگذاری دوره‌های آموزشی…</span>
+                                    </div>
                                 </div>
+
+                                <button class="course-open-btn" type="button" data-course-type="educational">
+                                    <i class="fa-solid fa-plus"></i>
+                                    ثبت‌نام دوره جدید
+                                </button>
+
                             </div>
 
-                            <button
-                                class="course-open-btn"
-                                type="button"
-                                data-course-type="educational"
-                            >
-                                <i class="fa-solid fa-plus"></i>
-                                ثبت‌نام دوره جدید
-                            </button>
-
                         </div>
 
-                    </div>
 
+                        <!-- Sports Courses -->
+                        <div class="my-course my-course--sports">
 
-                    <!-- Sports Courses -->
-                    <div class="my-course my-course--sports">
+                            <div class="course-image">
+                                <i class="fa-solid fa-dumbbell"></i>
+                            </div>
 
-                        <div class="course-image">
-                            <i class="fa-solid fa-dumbbell"></i>
-                        </div>
-
-                        <div class="course-info">
-                            <div>
-                                <h3>دوره‌های ورزشی فعال</h3>
-                                <div class="enrolled-tags" id="enrolledSportsList">
-                                    <span class="enrolled-empty">در حال بارگذاری دوره‌های ورزشی…</span>
+                            <div class="course-info">
+                                <div>
+                                    <h3>دوره‌های ورزشی فعال</h3>
+                                    <div class="enrolled-tags" id="enrolledSportsList">
+                                        <span class="enrolled-empty">در حال بارگذاری دوره‌های ورزشی…</span>
+                                    </div>
                                 </div>
+
+                                <button class="course-open-btn" type="button" data-course-type="sports">
+                                    <i class="fa-solid fa-plus"></i>
+                                    ثبت‌نام دوره جدید
+                                </button>
+
                             </div>
-
-                            <button
-                                class="course-open-btn"
-                                type="button"
-                                data-course-type="sports"
-                            >
-                                <i class="fa-solid fa-plus"></i>
-                                ثبت‌نام دوره جدید
-                            </button>
-                            
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-
-            <!-- NEW COURSE MODAL -->
-            <div
-                class="course-modal"
-                id="courseModal"
-                aria-hidden="true"
-            >
-
-                <div
-                    class="course-modal__panel"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="courseModalTitle"
-                >
-
-                    <!-- Modal Header -->
-                    <div class="course-modal__header">
-
-                        <div class="course-modal__icon">
-                            <i class="fa-solid fa-book-open"></i>
-                        </div>
-
-                        <div class="course-modal__heading">
-
-                            <span id="courseModalCategory">
-                                دوره‌های آموزشی
-                            </span>
-
-                            <h2 id="courseModalTitle">
-                                ثبت‌نام دوره‌های جدید
-                            </h2>
-
-                        </div>
-
-                        <button
-                            class="course-modal__close"
-                            id="courseModalClose"
-                            type="button"
-                            aria-label="بستن پنجره"
-                        >
-                            <i class="fa-solid fa-xmark"></i>
-                        </button>
-
-                    </div>
-
-                    <!-- MODAL CONTENT -->
-                    <div class="course-modal__content" id="courseModalContent">
-
-                        <!-- Course Options -->
-                        <div
-                            class="course-selection-list"
-                            id="courseSelectionList"
-                            aria-label="فهرست دوره‌ها"
-                        ></div>
-
-                        <!-- Selection Footer -->
-                        <div class="course-selection-footer">
-
-                            <div class="course-selection-summary">
-                                <span id="selectedCourseCount">۰</span>
-                                <span>دوره انتخاب شده</span>
-                            </div>
-
-                            <button
-                                class="course-payment-btn"
-                                id="courseModalSubmitBtn"
-                                type="button"
-                            >
-                                <i class="fa-solid fa-check-double"></i>
-                                ثبت نهایی در دوره‌های انتخابی
-                            </button>
-
-                            <p class="course-payment-note" id="courseModalFeedback">
-                                پس از ثبت نهایی، دوره‌های انتخابی به لیست دوره‌های شما و لیست حضور و غیاب کلاس در پنل مدیریت اضافه می‌شوند.
-                            </p>
 
                         </div>
 
@@ -334,10 +246,73 @@
 
                 </div>
 
-            </div>
+
+                <!-- NEW COURSE MODAL -->
+                <div class="course-modal" id="courseModal" aria-hidden="true">
+
+                    <div class="course-modal__panel" role="dialog" aria-modal="true" aria-labelledby="courseModalTitle">
+
+                        <!-- Modal Header -->
+                        <div class="course-modal__header">
+
+                            <div class="course-modal__icon">
+                                <i class="fa-solid fa-book-open"></i>
+                            </div>
+
+                            <div class="course-modal__heading">
+
+                                <span id="courseModalCategory">
+                                    دوره‌های آموزشی
+                                </span>
+
+                                <h2 id="courseModalTitle">
+                                    ثبت‌نام دوره‌های جدید
+                                </h2>
+
+                            </div>
+
+                            <button class="course-modal__close" id="courseModalClose" type="button"
+                                aria-label="بستن پنجره">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+
+                        </div>
+
+                        <!-- MODAL CONTENT -->
+                        <div class="course-modal__content" id="courseModalContent">
+
+                            <!-- Course Options -->
+                            <div class="course-selection-list" id="courseSelectionList" aria-label="فهرست دوره‌ها">
+                            </div>
+
+                            <!-- Selection Footer -->
+                            <div class="course-selection-footer">
+
+                                <div class="course-selection-summary">
+                                    <span id="selectedCourseCount">۰</span>
+                                    <span>دوره انتخاب شده</span>
+                                </div>
+
+                                <button class="course-payment-btn" id="courseModalSubmitBtn" type="button">
+                                    <i class="fa-solid fa-check-double"></i>
+                                    ثبت نهایی در دوره‌های انتخابی
+                                </button>
+
+                                <p class="course-payment-note" id="courseModalFeedback">
+                                    پس از ثبت نهایی، دوره‌های انتخابی به لیست دوره‌های شما و لیست حضور و غیاب کلاس در
+                                    پنل مدیریت اضافه می‌شوند.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
 
                 <!-- ATTENDANCE -->
-                
+
                 <section class="content-card attendance-card" id="attendance">
 
                     <!-- Card Header -->
@@ -345,7 +320,7 @@
                         <div>
                             <h3>
                                 <i class="fa-solid fa-calendar-days"></i>
-                             تقویم حضور و غیاب
+                                تقویم حضور و غیاب
                             </h3>
                             <p>وضعیت حضور شما در جلسات ثبت‌شده توسط مربی و پنل مدیریت</p>
                         </div>
@@ -421,4 +396,5 @@
     <script src="dashboard-login.js"></script>
 
 </body>
+
 </html>

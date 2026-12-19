@@ -85,16 +85,12 @@ a {
     direction: rtl;
 
     background:
-        radial-gradient(
-            circle at 50% 40%,
+        radial-gradient(circle at 50% 40%,
             rgba(212, 175, 55, 0.12),
-            transparent 42%
-        ),
-        linear-gradient(
-            145deg,
+            transparent 42%),
+        linear-gradient(145deg,
             #f7f9f5,
-            #e9eee8
-        );
+            #e9eee8);
 }
 
 
@@ -111,14 +107,12 @@ a {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(
-    120deg,
-    #303134 0%,
-    #595b5f 25%,
-    #909294 50%,
-    #d2d4d8 75%,
-    #313132 100%
-  );
+    background: linear-gradient(120deg,
+            #303134 0%,
+            #595b5f 25%,
+            #909294 50%,
+            #d2d4d8 75%,
+            #313132 100%);
     border: 1px solid rgba(212, 175, 55, 0.25);
     border-radius: 25px;
     box-shadow:
@@ -140,11 +134,9 @@ a {
     left: 50%;
     transform: translate(-50%, -50%);
     border-radius: 50%;
-    background: radial-gradient(
-        circle,
-        rgba(212, 175, 55, 0.09),
-        transparent 70%
-    );
+    background: radial-gradient(circle,
+            rgba(212, 175, 55, 0.09),
+            transparent 70%);
     pointer-events: none;
 }
 
@@ -202,14 +194,12 @@ a {
     padding: 35px;
     position: relative;
     z-index: 1;
-    background: linear-gradient(
-    120deg,
-    #101b35 0%,
-    #243b64 25%,
-    #526b94 50%,
-    #243b64 75%,
-    #101b35 100%
-  );
+    background: linear-gradient(120deg,
+            #101b35 0%,
+            #243b64 25%,
+            #526b94 50%,
+            #243b64 75%,
+            #101b35 100%);
     border: 1px solid rgba(212, 175, 55, 0.28);
     border-radius: 24px;
     backdrop-filter: blur(20px);
@@ -246,28 +236,24 @@ a {
 }
 
 .auth-tab:hover {
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-  );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
 }
 
 .auth-tab.active {
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-  );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     color: var(--ink);
     font-weight: bold;
     box-shadow: 0 0 15px rgba(212, 175, 55, 0.18);
@@ -344,14 +330,12 @@ a {
     margin-top: 10px;
     border: none;
     border-radius: 9px;
-    background: linear-gradient(
-    120deg,
-    #303134 0%,
-    #595b5f 25%,
-    #909294 50%,
-    #d2d4d8 75%,
-    #313132 100%
-  );
+    background: linear-gradient(120deg,
+            #303134 0%,
+            #595b5f 25%,
+            #909294 50%,
+            #d2d4d8 75%,
+            #313132 100%);
     color: var(--ink);
     font-size: 13px;
     font-weight: bold;
@@ -361,17 +345,16 @@ a {
 
 .submit-button:hover {
     transform: translateY(-3px);
-    background: linear-gradient(
-    120deg,
-    #8d6816 0%,
-    #d4af37 25%,
-    #f5d76e 50%,
-    #d4af37 75%,
-    #8d6816 100%
-  );
+    background: linear-gradient(120deg,
+            #8d6816 0%,
+            #d4af37 25%,
+            #f5d76e 50%,
+            #d4af37 75%,
+            #8d6816 100%);
     box-shadow:
         0 7px 25px rgba(212, 175, 55, 0.22);
 }
+
 .submit-button:active {
     transform: scale(0.98);
 }
