@@ -1885,58 +1885,39 @@ button {
 
 /* موج */
 
-.wave-footer-wrap {
-  position: relative;
-  width: 100%;
-  height: 80px;
-  overflow: hidden;
-  line-height: 0;
-  direction: ltr;
+.wave-footer-wrap{
+  position:relative;
+  width:100%;
+  height:100px;
+  overflow:hidden;
+  line-height:0;
+  direction:ltr;
+  background:#fff;            /* رنگ بخش بالای فوتر */
+  margin-bottom:-1px;
 }
-
-.wave-footer-svg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 200%;
-  height: 100%;
-  display: block;
+.wave-footer-svg{
+  position:absolute;
+  top:0; left:0;
+  width:200%;
+  height:calc(100% + 14px);
+  display:block;
+  animation:waveBob 5s ease-in-out infinite alternate;
 }
-
-.wave-path {
-  fill: url(#navyWave);
+.wave-path{fill:#243b64}       /* رنگ فوتر */
+.wave-back{opacity:.35;animation:waveMove 20s linear infinite reverse}
+.wave-mid{opacity:.6;animation:waveMove 13s linear infinite}
+.wave-front{animation:waveMove 8s linear infinite}
+.wave-rim{
+  fill:none;
+  stroke:#f5d76e;
+  stroke-width:2.5;
+  vector-effect:non-scaling-stroke;
+  animation:waveMove 8s linear infinite;
 }
-
-.wave-back {
-  opacity: .65;
-  animation: waveMoveBack 14s linear infinite;
-}
-
-.wave-front {
-  opacity: 1;
-  animation: waveMoveFront 9s linear infinite;
-}
-
-@keyframes waveMoveBack {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@keyframes waveMoveFront {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(-50%);
-  }
-}
-
+@keyframes waveMove{from{transform:translateX(0)}to{transform:translateX(-1200px)}}
+@keyframes waveBob{from{transform:translateY(0)}to{transform:translateY(-10px)}}
+@media (max-width:768px){.wave-footer-wrap{height:70px}}
+@media (max-width:480px){.wave-footer-wrap{height:50px}}
 /* محتوای اصلی */
 
 .footer-inner {

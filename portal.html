@@ -1,437 +1,540 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>پرتال جامع سازمان دانش‌آموزی استان همدان</title>
+    <meta
+      name="description"
+      content="سایت اصلی و درگاه جامع ورود به سایت کانون دانش‌آموزی، دوره‌ها، رزرواسیون سالن و خوابگاه، قرارداد آنلاین و پنل‌های کاربری و مدیریت"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    />
+    <style>
+      @font-face {
+        font-family: "Vazirmatn";
+        src: url("fonts/Vazirmatn-Regular.ttf") format("truetype");
+        font-weight: 100 900;
+      }
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>پرتال جامع سازمان دانش‌آموزی استان همدان</title>
-  <meta name="description"
-    content="سایت اصلی و درگاه جامع ورود به سایت کانون دانش‌آموزی، دوره‌ها، رزرواسیون سالن و خوابگاه، قرارداد آنلاین و پنل‌های کاربری و مدیریت">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <style>
-    @font-face {
-      font-family: "Vazirmatn";
-      src: url("fonts/Vazirmatn-Regular.ttf") format("truetype");
-      font-weight: 100 900;
-    }
+      @font-face {
+        font-family: "Lalezar";
+        src: url("fonts/Lalezar-Regular.ttf") format("truetype");
+      }
 
-    @font-face {
-      font-family: "Lalezar";
-      src: url("fonts/Lalezar-Regular.ttf") format("truetype");
-    }
+      :root {
+        --navy-dark: #0e182e;
+        --navy-mid: #1f355c;
+        --gold: #d4af37;
+        --gold-light: #f5d76e;
+        --bg: #f5f7fb;
+        --card: #ffffff;
+        --text: #162138;
+        --muted: #5d687e;
+        --line: #e2e8f2;
+      }
 
-    :root {
-      --navy-dark: #0e182e;
-      --navy-mid: #1f355c;
-      --gold: #d4af37;
-      --gold-light: #f5d76e;
-      --bg: #f5f7fb;
-      --card: #ffffff;
-      --text: #162138;
-      --muted: #5d687e;
-      --line: #e2e8f2;
-    }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+      body {
+        font-family: "Vazirmatn", Tahoma, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
 
-    body {
-      font-family: "Vazirmatn", Tahoma, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
+      .portal-header {
+        background: linear-gradient(
+          135deg,
+          var(--navy-dark) 0%,
+          var(--navy-mid) 60%,
+          var(--navy-dark) 100%
+        );
+        color: #fff;
+        padding: 20px clamp(16px, 4vw, 48px) 64px;
+        position: relative;
+        overflow: hidden;
+      }
 
-    .portal-header {
-      background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy-mid) 60%, var(--navy-dark) 100%);
-      color: #fff;
-      padding: 20px clamp(16px, 4vw, 48px) 64px;
-      position: relative;
-      overflow: hidden;
-    }
+      .portal-header::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(
+            circle at 20% 20%,
+            rgba(212, 175, 55, 0.18),
+            transparent 45%
+          ),
+          radial-gradient(
+            circle at 80% 80%,
+            rgba(212, 175, 55, 0.12),
+            transparent 50%
+          );
+        pointer-events: none;
+      }
 
-    .portal-header::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(circle at 20% 20%, rgba(212, 175, 55, .18), transparent 45%),
-        radial-gradient(circle at 80% 80%, rgba(212, 175, 55, .12), transparent 50%);
-      pointer-events: none;
-    }
+      .portal-nav {
+        position: relative;
+        z-index: 2;
+        max-width: 1200px;
+        margin: 0 auto 42px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
 
-    .portal-nav {
-      position: relative;
-      z-index: 2;
-      max-width: 1200px;
-      margin: 0 auto 42px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
+      .portal-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: #fff;
+        text-decoration: none;
+      }
 
-    .portal-brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      color: #fff;
-      text-decoration: none;
-    }
+      .portal-brand svg {
+        width: 46px;
+        height: 46px;
+        flex: none;
+      }
 
-    .portal-brand svg {
-      width: 46px;
-      height: 46px;
-      flex: none;
-    }
+      .portal-brand strong {
+        display: block;
+        font-family: "Lalezar", "Vazirmatn", sans-serif;
+        font-size: 20px;
+        color: var(--gold-light);
+        letter-spacing: 0.3px;
+      }
 
-    .portal-brand strong {
-      display: block;
-      font-family: "Lalezar", "Vazirmatn", sans-serif;
-      font-size: 20px;
-      color: var(--gold-light);
-      letter-spacing: .3px;
-    }
+      .portal-brand small {
+        color: #cbd5e8;
+        font-size: 12px;
+      }
 
-    .portal-brand small {
-      color: #cbd5e8;
-      font-size: 12px;
-    }
+      .portal-nav-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
 
-    .portal-nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
+      .portal-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 18px;
+        border-radius: 99px;
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        transition: all 0.2s ease;
+      }
 
-    .portal-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 18px;
-      border-radius: 99px;
-      font-size: 13px;
-      font-weight: 700;
-      text-decoration: none;
-      transition: all .2s ease;
-    }
+      .portal-btn--gold {
+        background: linear-gradient(135deg, var(--gold-light), var(--gold));
+        color: var(--navy-dark);
+      }
 
-    .portal-btn--gold {
-      background: linear-gradient(135deg, var(--gold-light), var(--gold));
-      color: var(--navy-dark);
-    }
+      .portal-btn--gold:hover {
+        filter: brightness(1.06);
+        transform: translateY(-1px);
+      }
 
-    .portal-btn--gold:hover {
-      filter: brightness(1.06);
-      transform: translateY(-1px);
-    }
+      .portal-btn--ghost {
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        color: #fff;
+        background: rgba(255, 255, 255, 0.06);
+      }
 
-    .portal-btn--ghost {
-      border: 1px solid rgba(255, 255, 255, .28);
-      color: #fff;
-      background: rgba(255, 255, 255, .06);
-    }
+      .portal-btn--ghost:hover {
+        border-color: var(--gold);
+        color: var(--gold-light);
+      }
 
-    .portal-btn--ghost:hover {
-      border-color: var(--gold);
-      color: var(--gold-light);
-    }
+      .portal-hero {
+        position: relative;
+        z-index: 2;
+        max-width: 820px;
+        margin: 0 auto;
+        text-align: center;
+      }
 
-    .portal-hero {
-      position: relative;
-      z-index: 2;
-      max-width: 820px;
-      margin: 0 auto;
-      text-align: center;
-    }
+      .portal-kicker {
+        display: inline-block;
+        padding: 5px 14px;
+        border-radius: 99px;
+        background: rgba(212, 175, 55, 0.16);
+        border: 1px solid rgba(212, 175, 55, 0.4);
+        color: var(--gold-light);
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 14px;
+      }
 
-    .portal-kicker {
-      display: inline-block;
-      padding: 5px 14px;
-      border-radius: 99px;
-      background: rgba(212, 175, 55, .16);
-      border: 1px solid rgba(212, 175, 55, .4);
-      color: var(--gold-light);
-      font-size: 12px;
-      font-weight: 700;
-      margin-bottom: 14px;
-    }
+      .portal-hero h1 {
+        font-family: "Lalezar", "Vazirmatn", sans-serif;
+        font-size: clamp(28px, 4.2vw, 44px);
+        line-height: 1.3;
+        margin-bottom: 12px;
+      }
 
-    .portal-hero h1 {
-      font-family: "Lalezar", "Vazirmatn", sans-serif;
-      font-size: clamp(28px, 4.2vw, 44px);
-      line-height: 1.3;
-      margin-bottom: 12px;
-    }
+      .portal-hero p {
+        color: #d5dfef;
+        font-size: 15px;
+        line-height: 1.9;
+        max-width: 650px;
+        margin: 0 auto;
+      }
 
-    .portal-hero p {
-      color: #d5dfef;
-      font-size: 15px;
-      line-height: 1.9;
-      max-width: 650px;
-      margin: 0 auto;
-    }
+      .portal-main {
+        max-width: 1200px;
+        width: 100%;
+        margin: -36px auto 54px;
+        padding: 0 clamp(16px, 4vw, 32px);
+        position: relative;
+        z-index: 3;
+        flex: 1;
+      }
 
-    .portal-main {
-      max-width: 1200px;
-      width: 100%;
-      margin: -36px auto 54px;
-      padding: 0 clamp(16px, 4vw, 32px);
-      position: relative;
-      z-index: 3;
-      flex: 1;
-    }
+      .portal-featured {
+        background: linear-gradient(125deg, #ffffff 0%, #fffdf5 100%);
+        border: 2px solid var(--gold);
+        border-radius: 20px;
+        padding: clamp(20px, 3vw, 32px);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        flex-wrap: wrap;
+        box-shadow: 0 16px 40px rgba(16, 27, 53, 0.1);
+        margin-bottom: 28px;
+      }
 
-    .portal-featured {
-      background: linear-gradient(125deg, #ffffff 0%, #fffdf5 100%);
-      border: 2px solid var(--gold);
-      border-radius: 20px;
-      padding: clamp(20px, 3vw, 32px);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-      flex-wrap: wrap;
-      box-shadow: 0 16px 40px rgba(16, 27, 53, .10);
-      margin-bottom: 28px;
-    }
+      .portal-featured__info {
+        max-width: 680px;
+      }
 
-    .portal-featured__info {
-      max-width: 680px;
-    }
+      .portal-featured__badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #fff4d1;
+        color: #8b6512;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 12px;
+        border-radius: 99px;
+        margin-bottom: 10px;
+      }
 
-    .portal-featured__badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: #fff4d1;
-      color: #8b6512;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 12px;
-      border-radius: 99px;
-      margin-bottom: 10px;
-    }
+      .portal-featured h2 {
+        font-size: clamp(20px, 2.6vw, 26px);
+        color: var(--navy-dark);
+        margin-bottom: 8px;
+      }
 
-    .portal-featured h2 {
-      font-size: clamp(20px, 2.6vw, 26px);
-      color: var(--navy-dark);
-      margin-bottom: 8px;
-    }
+      .portal-featured p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.85;
+      }
 
-    .portal-featured p {
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.85;
-    }
+      .portal-featured__cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: linear-gradient(135deg, var(--navy-mid), var(--navy-dark));
+        color: var(--gold-light);
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 15px;
+        padding: 14px 28px;
+        border-radius: 14px;
+        border: 1px solid var(--gold);
+        box-shadow: 0 10px 24px rgba(16, 27, 53, 0.18);
+        transition: all 0.25s ease;
+      }
 
-    .portal-featured__cta {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      background: linear-gradient(135deg, var(--navy-mid), var(--navy-dark));
-      color: var(--gold-light);
-      text-decoration: none;
-      font-weight: 700;
-      font-size: 15px;
-      padding: 14px 28px;
-      border-radius: 14px;
-      border: 1px solid var(--gold);
-      box-shadow: 0 10px 24px rgba(16, 27, 53, .18);
-      transition: all .25s ease;
-    }
+      .portal-featured__cta:hover {
+        transform: translateY(-2px);
+        filter: brightness(1.1);
+      }
 
-    .portal-featured__cta:hover {
-      transform: translateY(-2px);
-      filter: brightness(1.1);
-    }
+      .section-title {
+        font-size: 18px;
+        color: var(--navy-dark);
+        margin: 8px 0 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
 
-    .section-title {
-      font-size: 18px;
-      color: var(--navy-dark);
-      margin: 8px 0 16px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+      .section-title i {
+        color: var(--gold);
+      }
 
-    .section-title i {
-      color: var(--gold);
-    }
+      .portal-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+        gap: 18px;
+      }
 
-    .portal-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
-      gap: 18px;
-    }
+      .portal-card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 22px;
+        text-decoration: none;
+        color: inherit;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        box-shadow: 0 6px 20px rgba(16, 27, 53, 0.045);
+        transition:
+          transform 0.25s ease,
+          border-color 0.25s ease,
+          box-shadow 0.25s ease;
+      }
 
-    .portal-card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 22px;
-      text-decoration: none;
-      color: inherit;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      box-shadow: 0 6px 20px rgba(16, 27, 53, .045);
-      transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
-    }
+      .portal-card:hover {
+        transform: translateY(-4px);
+        border-color: var(--gold);
+        box-shadow: 0 14px 30px rgba(16, 27, 53, 0.09);
+      }
 
-    .portal-card:hover {
-      transform: translateY(-4px);
-      border-color: var(--gold);
-      box-shadow: 0 14px 30px rgba(16, 27, 53, .09);
-    }
+      .portal-card__icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, var(--navy-dark), var(--navy-mid));
+        color: var(--gold-light);
+        display: grid;
+        place-items: center;
+        font-size: 20px;
+      }
 
-    .portal-card__icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--navy-dark), var(--navy-mid));
-      color: var(--gold-light);
-      display: grid;
-      place-items: center;
-      font-size: 20px;
-    }
+      .portal-card h3 {
+        font-size: 16px;
+        color: var(--navy-dark);
+      }
 
-    .portal-card h3 {
-      font-size: 16px;
-      color: var(--navy-dark);
-    }
+      .portal-card p {
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.8;
+        flex: 1;
+      }
 
-    .portal-card p {
-      font-size: 13px;
-      color: var(--muted);
-      line-height: 1.8;
-      flex: 1;
-    }
+      .portal-card__link {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--navy-mid);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 4px;
+      }
 
-    .portal-card__link {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--navy-mid);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 4px;
-    }
+      .portal-card:hover .portal-card__link {
+        color: #8b6512;
+      }
 
-    .portal-card:hover .portal-card__link {
-      color: #8b6512;
-    }
+      .portal-footer {
+        background: var(--navy-dark);
+        color: #c2cde0;
+        text-align: center;
+        padding: 22px 16px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
 
-    .portal-footer {
-      background: var(--navy-dark);
-      color: #c2cde0;
-      text-align: center;
-      padding: 22px 16px;
-      font-size: 13px;
-    }
-  </style>
-</head>
+  <body>
+    <header class="portal-header">
+      <nav class="portal-nav" aria-label="ناوبری پرتال اصلی">
+        <a class="portal-brand" href="portal.html">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <rect width="48" height="48" rx="13" fill="#d4af37" />
+            <path
+              d="M10 33h28M14 33V20l10-7 10 7v13M20 33v-8h8v8"
+              fill="none"
+              stroke="#0e182e"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>
+            <strong>سازمان دانش‌آموزی استان همدان</strong>
+            <small>درگاه جامع خدمات، کانون، رزرواسیون و آموزش</small>
+          </span>
+        </a>
+        <div class="portal-nav-actions">
+          <a class="portal-btn portal-btn--ghost" href="Login.html"
+            ><i class="fa-regular fa-user"></i> ورود / ثبت‌نام</a
+          >
+          <a class="portal-btn portal-btn--gold" href="dashboard/index.html"
+            ><i class="fa-solid fa-gauge-high"></i> پنل مدیریت</a
+          >
+        </div>
+      </nav>
 
-<body>
+      <div class="portal-hero">
+        <span class="portal-kicker"
+          >پرتال مرکزی سازمان دانش‌آموزی استان همدان</span
+        >
+        <h1>درگاه یکپارچه ورود به سایت کانون و سامانه‌های خدمات</h1>
+        <p>
+          از طریق این صفحه اصلی می‌توانید به صورت مستقیم وارد سایت کانون
+          دانش‌آموزی، سامانه ثبت‌نام دوره‌ها، رزرواسیون سالن‌ها و خوابگاه،
+          پیگیری قرارداد آنلاین و پنل‌های کاربری و مدیریت شوید.
+        </p>
+      </div>
+    </header>
 
-  <header class="portal-header">
-    <nav class="portal-nav" aria-label="ناوبری پرتال اصلی">
-      <a class="portal-brand" href="portal.html">
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-          <rect width="48" height="48" rx="13" fill="#d4af37" />
-          <path d="M10 33h28M14 33V20l10-7 10 7v13M20 33v-8h8v8" fill="none" stroke="#0e182e" stroke-width="2.6"
-            stroke-linecap="round" stroke-linejoin="round" />
+    <main class="portal-main">
+      <section class="portal-featured">
+        <div class="portal-featured__info">
+          <span class="portal-featured__badge"
+            ><i class="fa-solid fa-star"></i> بخش اصلی سازمان</span
+          >
+          <h2>ورود به سایت رسمی کانون دانش‌آموزی استان همدان</h2>
+          <p>
+            مشاهده معرفی کامل کانون، دوره‌های آموزشی و ورزشی، اساتید و مربیان،
+            امکانات مجتمع و آشنایی با فعالیت‌های فرهنگی و مهارتی دانش‌آموزان.
+          </p>
+        </div>
+        <a class="portal-featured__cta" href="index.html">
+          ورود به سایت کانون
+          <i class="fa-solid fa-arrow-left"></i>
+        </a>
+      </section>
+
+      <h2 class="section-title">
+        <i class="fa-solid fa-grid-2"></i> سایر بخش‌ها و سامانه‌های آنلاین
+      </h2>
+      <section class="portal-grid">
+        <a class="portal-card" href="courses.html">
+          <div class="portal-card__icon">
+            <i class="fa-solid fa-graduation-cap"></i>
+          </div>
+          <h3>دوره‌های آموزشی و ورزشی</h3>
+          <p>
+            مشاهده فهرست کامل دوره‌های حضوری و آنلاین، ظرفیت باقی‌مانده و مشخصات
+            مربیان کانون.
+          </p>
+          <span class="portal-card__link"
+            >مشاهده دوره‌ها <i class="fa-solid fa-arrow-left"></i
+          ></span>
+        </a>
+
+        <a class="portal-card" href="course-register.html">
+          <div class="portal-card__icon">
+            <i class="fa-solid fa-user-plus"></i>
+          </div>
+          <h3>ثبت‌نام آنلاین دوره‌ها</h3>
+          <p>
+            ثبت‌نام مستقیم دانش‌آموزان با شماره تماس والدین و اتصال خودکار به
+            لیست کلاس و حضور و غیاب.
+          </p>
+          <span class="portal-card__link"
+            >ورود به فرم ثبت‌نام <i class="fa-solid fa-arrow-left"></i
+          ></span>
+        </a>
+
+        <a class="portal-card" href="hall-booking.html">
+          <div class="portal-card__icon">
+            <i class="fa-solid fa-building-columns"></i>
+          </div>
+          <h3>رزرو سالن اجتماعات، کنفرانس و ورزشی</h3>
+          <p>
+            بررسی خودکار عدم تداخل زمانی، پذیرش تعهدنامه، درخواست تخفیف و صدور
+            قرارداد آنلاین پس از تأیید.
+          </p>
+          <span class="portal-card__link"
+            >ثبت درخواست رزرو سالن <i class="fa-solid fa-arrow-left"></i
+          ></span>
+        </a>
+
+        <a class="portal-card" href="accommodation.html">
+          <div class="portal-card__icon"><i class="fa-solid fa-bed"></i></div>
+          <h3>رزرو خوابگاه و اقامتگاه</h3>
+          <p>
+            مشاهده ظرفیت لحظه‌ای خوابگاه‌ها و مهمانسرای فرهنگیان با تقویم شمسی و
+            قرارداد آنلاین.
+          </p>
+          <span class="portal-card__link"
+            >ثبت درخواست خوابگاه <i class="fa-solid fa-arrow-left"></i
+          ></span>
+        </a>
+
+        <a class="portal-card" href="contract.html">
+          <div class="portal-card__icon">
+            <i class="fa-solid fa-file-signature"></i>
+          </div>
+          <h3>پیگیری و امضای قرارداد آنلاین</h3>
+          <p>
+            مشاهده متن قرارداد تأییدشده توسط مدیر، امضای الکترونیک و انتقال
+            مستقیم به درگاه پرداخت.
+          </p>
+          <span class="portal-card__link"
+            >ورود به بخش قرارداد <i class="fa-solid fa-arrow-left"></i
+          ></span>
+        </a>
+
+        <a class="portal-card" href="dashboard-login.html">
+          <div class="portal-card__icon">
+            <i class="fa-solid fa-id-badge"></i>
+          </div>
+          <h3>پنل کاربری دانش‌آموزان و والدین</h3>
+          <p>
+            پیگیری دوره‌های ثبت‌نامی، مشاهده تقویم شمسی حضور و غیاب و ثبت‌نام
+            سریع در دوره‌های جدید.
+          </p>
+          <span class="portal-card__link"
+            >ورود به پنل کاربری <i class="fa-solid fa-arrow-left"></i
+          ></span>
+        </a>
+      </section>
+    </main>
+
+    <footer class="portal-footer">
+      <div class="wave-footer-wrap" aria-hidden="true">
+        <svg
+          class="wave-footer-svg"
+          viewBox="0 0 2400 220"
+          preserveAspectRatio="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            class="wave-path wave-back"
+            d="M0,110 C200,180 400,40 600,110 C800,180 1000,40 1200,110 C1400,180 1600,40 1800,110 C2000,180 2200,40 2400,110 L2400,220 L0,220 Z"
+          />
+          <path
+            class="wave-path wave-mid"
+            d="M0,120 C100,85 200,155 300,120 C400,85 500,155 600,120 C700,85 800,155 900,120 C1000,85 1100,155 1200,120 C1300,85 1400,155 1500,120 C1600,85 1700,155 1800,120 C1900,85 2000,155 2100,120 C2200,85 2300,155 2400,120 L2400,220 L0,220 Z"
+          />
+          <path
+            class="wave-path wave-front"
+            d="M0,130 C200,60 400,190 600,130 C800,60 1000,190 1200,130 C1400,60 1600,190 1800,130 C2000,60 2200,190 2400,130 L2400,220 L0,220 Z"
+          />
+          <path
+            class="wave-rim"
+            d="M0,130 C200,60 400,190 600,130 C800,60 1000,190 1200,130 C1400,60 1600,190 1800,130 C2000,60 2200,190 2400,130"
+          />
         </svg>
-        <span>
-          <strong>سازمان دانش‌آموزی استان همدان</strong>
-          <small>درگاه جامع خدمات، کانون، رزرواسیون و آموزش</small>
-        </span>
-      </a>
-      <div class="portal-nav-actions">
-        <a class="portal-btn portal-btn--ghost" href="Login.html"><i class="fa-regular fa-user"></i> ورود / ثبت‌نام</a>
-        <a class="portal-btn portal-btn--gold" href="dashboard/index.html"><i class="fa-solid fa-gauge-high"></i> پنل
-          مدیریت</a>
       </div>
-    </nav>
-
-    <div class="portal-hero">
-      <span class="portal-kicker">پرتال مرکزی سازمان دانش‌آموزی استان همدان</span>
-      <h1>درگاه یکپارچه ورود به سایت کانون و سامانه‌های خدمات</h1>
-      <p>از طریق این صفحه اصلی می‌توانید به صورت مستقیم وارد سایت کانون دانش‌آموزی، سامانه ثبت‌نام دوره‌ها، رزرواسیون
-        سالن‌ها و خوابگاه، پیگیری قرارداد آنلاین و پنل‌های کاربری و مدیریت شوید.</p>
-    </div>
-  </header>
-
-  <main class="portal-main">
-    <section class="portal-featured">
-      <div class="portal-featured__info">
-        <span class="portal-featured__badge"><i class="fa-solid fa-star"></i> بخش اصلی سازمان</span>
-        <h2>ورود به سایت رسمی کانون دانش‌آموزی استان همدان</h2>
-        <p>مشاهده معرفی کامل کانون، دوره‌های آموزشی و ورزشی، اساتید و مربیان، امکانات مجتمع و آشنایی با فعالیت‌های
-          فرهنگی و مهارتی دانش‌آموزان.</p>
-      </div>
-      <a class="portal-featured__cta" href="index.html">
-        ورود به سایت کانون
-        <i class="fa-solid fa-arrow-left"></i>
-      </a>
-    </section>
-
-    <h2 class="section-title"><i class="fa-solid fa-grid-2"></i> سایر بخش‌ها و سامانه‌های آنلاین</h2>
-    <section class="portal-grid">
-      <a class="portal-card" href="courses.html">
-        <div class="portal-card__icon"><i class="fa-solid fa-graduation-cap"></i></div>
-        <h3>دوره‌های آموزشی و ورزشی</h3>
-        <p>مشاهده فهرست کامل دوره‌های حضوری و آنلاین، ظرفیت باقی‌مانده و مشخصات مربیان کانون.</p>
-        <span class="portal-card__link">مشاهده دوره‌ها <i class="fa-solid fa-arrow-left"></i></span>
-      </a>
-
-      <a class="portal-card" href="course-register.html">
-        <div class="portal-card__icon"><i class="fa-solid fa-user-plus"></i></div>
-        <h3>ثبت‌نام آنلاین دوره‌ها</h3>
-        <p>ثبت‌نام مستقیم دانش‌آموزان با شماره تماس والدین و اتصال خودکار به لیست کلاس و حضور و غیاب.</p>
-        <span class="portal-card__link">ورود به فرم ثبت‌نام <i class="fa-solid fa-arrow-left"></i></span>
-      </a>
-
-      <a class="portal-card" href="hall-booking.html">
-        <div class="portal-card__icon"><i class="fa-solid fa-building-columns"></i></div>
-        <h3>رزرو سالن اجتماعات، کنفرانس و ورزشی</h3>
-        <p>بررسی خودکار عدم تداخل زمانی، پذیرش تعهدنامه، درخواست تخفیف و صدور قرارداد آنلاین پس از تأیید.</p>
-        <span class="portal-card__link">ثبت درخواست رزرو سالن <i class="fa-solid fa-arrow-left"></i></span>
-      </a>
-
-      <a class="portal-card" href="accommodation.html">
-        <div class="portal-card__icon"><i class="fa-solid fa-bed"></i></div>
-        <h3>رزرو خوابگاه و اقامتگاه</h3>
-        <p>مشاهده ظرفیت لحظه‌ای خوابگاه‌ها و مهمانسرای فرهنگیان با تقویم شمسی و قرارداد آنلاین.</p>
-        <span class="portal-card__link">ثبت درخواست خوابگاه <i class="fa-solid fa-arrow-left"></i></span>
-      </a>
-
-      <a class="portal-card" href="contract.html">
-        <div class="portal-card__icon"><i class="fa-solid fa-file-signature"></i></div>
-        <h3>پیگیری و امضای قرارداد آنلاین</h3>
-        <p>مشاهده متن قرارداد تأییدشده توسط مدیر، امضای الکترونیک و انتقال مستقیم به درگاه پرداخت.</p>
-        <span class="portal-card__link">ورود به بخش قرارداد <i class="fa-solid fa-arrow-left"></i></span>
-      </a>
-
-      <a class="portal-card" href="dashboard-login.html">
-        <div class="portal-card__icon"><i class="fa-solid fa-id-badge"></i></div>
-        <h3>پنل کاربری دانش‌آموزان و والدین</h3>
-        <p>پیگیری دوره‌های ثبت‌نامی، مشاهده تقویم شمسی حضور و غیاب و ثبت‌نام سریع در دوره‌های جدید.</p>
-        <span class="portal-card__link">ورود به پنل کاربری <i class="fa-solid fa-arrow-left"></i></span>
-      </a>
-    </section>
-  </main>
-
-  <footer class="portal-footer">
-    © تمامی حقوق برای سازمان دانش‌آموزی استان همدان محفوظ است.
-  </footer>
-
-</body>
-
+      © تمامی حقوق برای سازمان دانش‌آموزی استان همدان محفوظ است.
+    </footer>
+  </body>
 </html>
