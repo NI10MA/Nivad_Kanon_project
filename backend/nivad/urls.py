@@ -13,7 +13,7 @@ LEGACY_ASSET_MAP = {
     "style.css": "css/style.css",
     "Login.css": "css/Login.css",
     "public-pages.css": "css/public-pages.css",
-    "css/dashboard-login.css": "dashboard-login.css",
+    "css/dashboard-login.css": "css/dashboard-login.css",
     "main.js": "js/main.js",
     "script.js": "js/script.js",
     "Login.js": "js/Login.js",
@@ -21,7 +21,7 @@ LEGACY_ASSET_MAP = {
     "public-pages.js": "js/public-pages.js",
     "register.js": "js/register.js",
     "jalali-date.js": "js/jalali-date.js",
-    "js/dashboard-login.js": "dashboard-login.js",
+    "js/dashboard-login.js": "js/dashboard-login.js",
 }
 
 
