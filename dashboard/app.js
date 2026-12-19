@@ -1611,7 +1611,7 @@ function printOperationalReport(r, canFin) {
   <style>body{font-family:Tahoma,Vazirmatn,sans-serif;padding:24px;color:#0f172a;line-height:1.75}h1,h2{margin:16px 0 8px;color:#101b35}table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:12.5px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:right}th{background:#f1f5f9}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.box{border:1px solid #cbd5e1;border-radius:8px;padding:10px}.lbl{font-size:11.5px;color:#475569}.val{font-size:16px;font-weight:700}@media print{button{display:none}}</style>
   </head><body>
   <button onclick="window.print()" style="padding:8px 16px;margin-bottom:14px;cursor:pointer">چاپ / ذخیره به صورت PDF</button>
-  <h1>گزارش جامع عملکردی کانون دانش‌آموزی</h1>
+  <h1>گزارش جامع عملکردی کانون فرهنگی و تربیتی مهدیه</h1>
   <div>بازه گزارش: <strong>${esc(f.label || "همه زمان‌ها")}</strong> | تاریخ تهیه: <strong>${esc(faDate(todayISO()))}</strong></div>
   <div class="grid">
     <div class="box"><div class="lbl">کل دوره‌ها (شامل آرشیو)</div><div class="val">${fa(t.courses_all || 0)}</div></div>
@@ -1795,7 +1795,7 @@ function printFinancialStatement(r) {
   <style>body{font-family:Tahoma,Vazirmatn,sans-serif;padding:24px;color:#0f172a;line-height:1.8}h1,h2{margin:0 0 10px;color:#101b35}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:right}th{background:#f1f5f9}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.box{border:1px solid #cbd5e1;border-radius:8px;padding:10px}.lbl{font-size:12px;color:#475569}.val{font-size:16px;font-weight:700}@media print{button{display:none}}</style>
   </head><body>
   <button onclick="window.print()" style="padding:8px 16px;margin-bottom:14px;cursor:pointer">چاپ / ذخیره به صورت PDF</button>
-  <h1>گزارش جامع مالی کانون دانش‌آموزی</h1>
+  <h1>گزارش جامع مالی کانون فرهنگی و تربیتی مهدیه</h1>
   <div>بازه گزارش: <strong>${esc(f.label || "همه زمان‌ها")}</strong> | تاریخ تهیه گزارش: <strong>${esc(faDate(todayISO()))}</strong></div>
   <div class="grid">
     <div class="box"><div class="lbl">ورودی درگاه پرداخت آنلاین (سامانه)</div><div class="val">${toman(s.gateway_collected || 0)}</div></div>
@@ -2049,7 +2049,7 @@ async function route() {
     else a.removeAttribute("aria-current");
   });
   $("#pageTitle").textContent = v.title;
-  document.title = v.title + " | پنل مدیریت کانون دانش‌آموزی";
+  document.title = v.title + " | پنل مدیریت کانون فرهنگی و تربیتی";
   setMenu(false);
   view.innerHTML = `<div class="card muted">در حال بارگذاری…</div>`;
   const host = document.createElement("div");

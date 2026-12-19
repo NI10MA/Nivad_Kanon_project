@@ -8,4 +8,4 @@ class CoreConfig(AppConfig):
 
     name = "core"
 
-    verbose_name = "کانون دانش‌آموزی"
+    verbose_name = "کانون فرهنگی و تربیتی مهدیه"
