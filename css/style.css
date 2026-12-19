@@ -1942,11 +1942,11 @@ button {
 
 .footer-brand-text h3 {
   background: linear-gradient(120deg,
-      #8d6816 0%,
-      #d4af37 25%,
-      #f5d76e 50%,
-      #d4af37 75%,
-      #8d6816 100%);
+      #f7f6f6 0%,
+      #fdfdfa 25%,
+      #f5f4f0 50%,
+      #fcfbf9 75%,
+      #fdfdfc 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
