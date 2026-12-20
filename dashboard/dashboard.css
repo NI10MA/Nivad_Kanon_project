@@ -802,3 +802,11 @@ td.actions {
     transition: none !important;
   }
 }
+
+/* فیلد دارای خطا: کادر قرمز */
+.form-grid input[aria-invalid="true"],
+.form-grid select[aria-invalid="true"],
+.form-grid textarea[aria-invalid="true"] {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.15);
+}

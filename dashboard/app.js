@@ -48,7 +48,6 @@ const LABELS = {
   },
   gender: { male: "پسران", female: "دختران", mixed: "مختلط / خانواده", family: "خانواده / مختلط" },
   room_type: { dorm: "اتاق خوابگاهی گروهی", suite: "سوئیت اختصاصی", vip: "اتاق ویژه مهمان" },
-  color: { blue: "آبی", purple: "بنفش", orange: "نارنجی", green: "سبز", pink: "صورتی", gold: "طلایی" },
   status: {
     pending: "در انتظار بررسی",
     awaiting_contract: "در انتظار امضای قرارداد",
@@ -225,27 +224,30 @@ function formDialog({ title, fields, values = {}, submitLabel = "ذخیره", on
   form.addEventListener("submit", async e => {
     e.preventDefault();
     errBox.textContent = "";
+    form.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
     const data = {};
     fields.forEach(f => {
       const el = form.elements[f.name];
       if (!el) return;
       data[f.name] = f.type === "checkbox" ? el.checked : (el.value.trim ? el.value.trim() : el.value);
     });
+    const bad = [];
     for (const f of fields) {
       if (f.required && f.type !== "checkbox" && (data[f.name] === "" || data[f.name] === undefined)) {
-        errBox.textContent = `«${f.label}» الزامی است.`;
-        if (form.elements[f.name]) form.elements[f.name].focus();
-        return;
+        bad.push({ f, msg: `«${f.label}» الزامی است.` });
+        continue;
+      }
+      if (f.validate) {
+        const msg = f.validate(data[f.name], form);
+        if (msg) bad.push({ f, msg });
       }
     }
-    for (const f of fields) {
-      if (!f.validate) continue;
-      const msg = f.validate(data[f.name], form);
-      if (msg) {
-        errBox.textContent = msg;
-        if (form.elements[f.name]) form.elements[f.name].focus();
-        return;
-      }
+    if (bad.length) {
+      bad.forEach(({ f }) => { const el = form.elements[f.name]; if (el) el.setAttribute("aria-invalid", "true"); });
+      errBox.textContent = bad[0].msg;
+      const first = form.elements[bad[0].f.name];
+      if (first) first.focus();
+      return;
     }
     const btn = dlg.querySelector('[type="submit"]');
     btn.disabled = true;
@@ -649,11 +651,10 @@ async function viewCourses(host) {
           { value: "cancelled", label: "لغو شده" },
         ]
       },
-      { name: "color", label: "رنگ کارت در سایت", type: "select", required: true, options: Object.entries(LABELS.color).map(([value, label]) => ({ value, label })) },
       { name: "is_active", label: "فعال (نمایش در سایت)", type: "checkbox" },
       { name: "description", label: "توضیحات", type: "textarea", full: true },
     ],
-    defaults: { category: "educational", delivery_mode: "in_person", course_status: "active", color: "blue", capacity: 25, fee: 0, is_active: true },
+    defaults: { category: "educational", delivery_mode: "in_person", course_status: "active", capacity: 25, fee: 0, is_active: true },
     onFormOpen: form => {
       const el = form.elements.fee;
       if (!el) return;
