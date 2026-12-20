@@ -231,6 +231,13 @@
     pop.style.left = left + "px";
   }
 
+  function formatJalaliTyping(raw) {
+    const d = toAscii(raw).replace(/\D/g, "").slice(0, 8);
+    if (d.length <= 4) return d;
+    if (d.length <= 6) return d.slice(0, 4) + "/" + d.slice(4);
+    return d.slice(0, 4) + "/" + d.slice(4, 6) + "/" + d.slice(6);
+  }
+
   function attach(input) {
     if (!input || input.dataset.jalaliBound) return;
     input.dataset.jalaliBound = "1";
@@ -248,6 +255,10 @@
     }
     input.addEventListener("focus", () => openPicker(input));
     input.addEventListener("click", () => openPicker(input));
+    input.addEventListener("input", e => {
+      if (e.inputType && e.inputType.startsWith("delete")) return;
+      input.value = formatJalaliTyping(input.value);
+    });
   }
 
   function enhanceAll(root = document) {

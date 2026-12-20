@@ -61,9 +61,7 @@ class Course(models.Model):
     COLORS = [(c, c) for c in ("blue", "purple", "orange", "green", "pink", "gold")]
     MODES = [("in_person", "حضوری"), ("online", "آنلاین")]
     COURSE_STATUSES = [
-        ("scheduled", "در انتظار برگزاری"),
-        ("ongoing", "در حال برگزاری"),
-        ("completed", "برگزار شده"),
+        ("active", "فعال"),
         ("cancelled", "لغو شده"),
     ]
 
@@ -78,7 +76,7 @@ class Course(models.Model):
     )
     capacity = models.PositiveIntegerField("ظرفیت", default=30)
     fee = models.PositiveBigIntegerField("شهریه دوره (تومان)", default=0)
-    course_status = models.CharField("وضعیت برگزاری دوره", max_length=20, choices=COURSE_STATUSES, default="ongoing")
+    course_status = models.CharField("وضعیت برگزاری دوره", max_length=20, choices=COURSE_STATUSES, default="active")
     start_date = models.DateField("تاریخ شروع", null=True, blank=True)
     end_date = models.DateField("تاریخ پایان", null=True, blank=True)
     is_active = models.BooleanField("فعال", default=True)

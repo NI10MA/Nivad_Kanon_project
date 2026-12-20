@@ -67,6 +67,24 @@ from .services.sms_service import get_sms_config, send_event_sms, send_sms
 User = get_user_model()
 
 
+def _completed_courses_q():
+    """دوره «برگزار شده» است: تاریخ پایانش گذشته و لغو نشده باشد."""
+    return Q(end_date__lt=timezone.localdate()) & ~Q(course_status="cancelled")
+
+
+def _report_course_status(c):
+    """وضعیت نمایشی دوره در گزارش‌ها."""
+    if c.is_deleted:
+        return "deleted"
+    if not c.is_active:
+        return "inactive"
+    if c.course_status == "cancelled":
+        return "cancelled"
+    if c.end_date and c.end_date < timezone.localdate():
+        return "completed"
+    return c.course_status
+
+
 def _err(message, status=400, fields=None):
     body = {"error": message}
     if fields:
@@ -1718,7 +1736,7 @@ def reports(request):
     if course_state == "active":
         course_qs = course_qs.filter(is_deleted=False, is_active=True)
     elif course_state == "completed":
-        course_qs = course_qs.filter(course_status="completed")
+        course_qs = course_qs.filter(_completed_courses_q())
     elif course_state == "deleted":
         course_qs = course_qs.filter(is_deleted=True)
 
@@ -1782,7 +1800,7 @@ def reports(request):
             "financial_discounts": c_fin["discounts"] if can_see_fin else None,
             "financial_collected": c_fin["collected"] if can_see_fin else None,
             "expected_tuition": (c_enr * int(c.fee or 0)) if can_see_fin else None,
-            "course_status": "deleted" if c.is_deleted else ("inactive" if not c.is_active else c.course_status),
+            "course_status": _report_course_status(c),
             "is_active": c.is_active,
             "is_deleted": c.is_deleted,
             "deleted_at_jalali": format_jalali_datetime(c.deleted_at) if c.deleted_at else "",
@@ -1910,7 +1928,7 @@ def reports(request):
             "students": User.objects.filter(is_staff=False).count(),
             "courses": Course.objects.filter(is_active=True, is_deleted=False).count(),
             "courses_all": course_qs.count(),
-            "courses_completed": course_qs.filter(course_status="completed", is_deleted=False).count(),
+            "courses_completed": course_qs.filter(_completed_courses_q(), is_deleted=False).count(),
             "courses_inactive": course_qs.filter(is_active=False, is_deleted=False).count(),
             "courses_deleted": course_qs.filter(is_deleted=True).count(),
             "instructors": Instructor.objects.filter(is_active=True, is_deleted=False).count(),
@@ -2345,7 +2363,7 @@ def instructor_performance_view(request, pk):
             "title": c.title,
             "category": c.category,
             "delivery_mode": c.delivery_mode,
-            "course_status": "deleted" if c.is_deleted else ("inactive" if not c.is_active else c.course_status),
+            "course_status": _report_course_status(c),
             "is_active": c.is_active,
             "is_deleted": c.is_deleted,
             "capacity": c.capacity,

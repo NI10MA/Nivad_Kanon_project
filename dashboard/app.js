@@ -38,7 +38,7 @@ const JALALI_MONTHS = [
 const LABELS = {
   category: { educational: "آموزشی", sports: "ورزشی" },
   delivery_mode: { in_person: "حضوری", online: "آنلاین" },
-  course_status: { active: "فعال / در حال برگزاری", inactive: "غیرفعال", completed: "برگزار شده", cancelled: "لغو شده", deleted: "حذف شده (آرشیو)" },
+  course_status: { active: "فعال", inactive: "غیرفعال", completed: "برگزار شده", cancelled: "لغو شده", deleted: "حذف شده (آرشیو)" },
   employment_type: { official_moe: "مربی رسمی آموزش و پرورش", contractual: "مربی قراردادی" },
   role: { admin: "مدیر", student: "کاربر" },
   access_level: {
@@ -174,10 +174,16 @@ function confirmBox(message, okLabel = "حذف") {
   });
 }
 
+function toEnDigits(s) {
+  return String(s ?? "")
+    .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+}
+
 function formDialog({ title, fields, values = {}, submitLabel = "ذخیره", onSubmit, onOpen, headerHtml = "" }) {
   const input = f => {
     const v = values[f.name];
-    const attrs = `name="${esc(f.name)}"${f.required ? " required" : ""}${f.ltr ? ' dir="ltr"' : ""}`;
+    const attrs = `name="${esc(f.name)}"${f.required ? " required" : ""}${f.ltr ? ' dir="ltr"' : ""}${f.maxlength ? ` maxlength="${f.maxlength}"` : ""}`;
     if (f.type === "checkbox") {
       const checked = v === undefined ? (f.defaultChecked !== false) : !!v;
       return `<label class="check ${f.full ? "full" : ""}"><input type="checkbox" ${attrs} ${checked ? "checked" : ""}>${esc(f.label)}</label>`;
@@ -196,13 +202,24 @@ function formDialog({ title, fields, values = {}, submitLabel = "ذخیره", on
   };
   openDialog({
     title,
-    body: `${headerHtml}<form id="dlgForm" novalidate><div class="form-grid">${fields.map(input).join("")}</div><p class="form-error" role="alert"></p></form>`,
-    foot: `<button class="btn btn--primary" type="submit" form="dlgForm">${esc(submitLabel)}</button><button class="btn" type="button" data-cancel>انصراف</button>`,
+    body: `${headerHtml}<form id="dlgForm" novalidate><div class="form-grid">${fields.map(input).join("")}</div></form>`,
+    foot: `<button class="btn btn--primary" type="submit" form="dlgForm">${esc(submitLabel)}</button><button class="btn" type="button" data-cancel>انصراف</button><span id="dlgErr" class="form-error" role="alert" style="margin:0;align-self:center;flex:1"></span>`,
   });
-  const form = $("#dlgForm", dlg), errBox = $(".form-error", form);
+  const form = $("#dlgForm", dlg), errBox = $("#dlgErr", dlg);
   dlg.querySelector("[data-cancel]").onclick = () => dlg.close();
   attachJalaliIn(form);
   if (onOpen) onOpen(form);
+  const liveCheck = e => {
+    const el = e && e.target;
+    const f = el && fields.find(x => x.name === el.name);
+    if (!f || !f.validate) return;
+    const raw = el.type === "checkbox" ? el.checked : el.value;
+    const msg = f.validate(typeof raw === "string" ? raw.trim() : raw, form) || "";
+    errBox.textContent = msg;
+    el.setAttribute("aria-invalid", msg ? "true" : "false");
+  };
+  form.addEventListener("input", liveCheck);
+  form.addEventListener("change", liveCheck);
   const first = form.querySelector("input:not([type=hidden]),select,textarea");
   if (first) first.focus();
   form.addEventListener("submit", async e => {
@@ -217,6 +234,15 @@ function formDialog({ title, fields, values = {}, submitLabel = "ذخیره", on
     for (const f of fields) {
       if (f.required && f.type !== "checkbox" && (data[f.name] === "" || data[f.name] === undefined)) {
         errBox.textContent = `«${f.label}» الزامی است.`;
+        if (form.elements[f.name]) form.elements[f.name].focus();
+        return;
+      }
+    }
+    for (const f of fields) {
+      if (!f.validate) continue;
+      const msg = f.validate(data[f.name], form);
+      if (msg) {
+        errBox.textContent = msg;
         if (form.elements[f.name]) form.elements[f.name].focus();
         return;
       }
@@ -248,6 +274,11 @@ const bar = (value, max, extra = "") => {
   return `<div class="bar ${pct >= 100 ? "full" : ""} ${extra}" role="img" aria-label="${fa(pct)} درصد"><i style="width:${pct}%"></i></div>`;
 };
 const activeBadge = r => r.is_active ? `<span class="badge badge--ok">فعال</span>` : `<span class="badge badge--bad">غیرفعال</span>`;
+const courseStatusBadge = r => {
+  if (r.course_status === "cancelled") return `<span class="badge badge--bad">لغو شده</span>`;
+  if (!r.is_active) return `<span class="badge badge--bad">غیرفعال</span>`;
+  return `<span class="badge badge--ok">فعال</span>`;
+};
 const statusBadge = (s, map = LABELS.status) => {
   const ok = ["approved", "paid", "sent", "signed"].includes(s);
   const bad = ["rejected", "failed", "overdue", "cancelled", "deleted", "inactive"].includes(s);
@@ -557,6 +588,25 @@ async function viewBookings(host) {
 async function viewCourses(host) {
   const instructors = await api.list("instructors");
   const instOpts = instructors.filter(i => i.is_active).map(i => ({ value: i.id, label: i.full_name }));
+  const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+  const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+  const toEnDigits = s => String(s ?? "")
+    .replace(/[۰-۹]/g, d => FA_DIGITS.indexOf(d))
+    .replace(/[٠-٩]/g, d => AR_DIGITS.indexOf(d));
+  const groupDigits = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const formatFeeInput = el => {
+    const caret = el.selectionStart ?? el.value.length;
+    const digitsBeforeCaret = toEnDigits(el.value.slice(0, caret)).replace(/\D/g, "").length;
+    const digits = toEnDigits(el.value).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    const formatted = groupDigits(digits);
+    el.value = formatted;
+    let pos = 0, seen = 0;
+    while (pos < formatted.length && seen < digitsBeforeCaret) {
+      if (/\d/.test(formatted[pos])) seen++;
+      pos++;
+    }
+    el.setSelectionRange(pos, pos);
+  };
   await crud(host, {
     res: "courses", addLabel: "دوره جدید", addTitle: "دوره جدید", editTitle: "ویرایش دوره",
     searchKeys: ["title", "instructor_name", "level"],
@@ -565,22 +615,37 @@ async function viewCourses(host) {
       { label: "دسته / شیوه", cell: r => `${esc(LABELS.category[r.category] || r.category)}<div class="muted" style="font-size:12px">${esc(LABELS.delivery_mode[r.delivery_mode] || "حضوری")}</div>` },
       { label: "مربی", cell: r => esc(r.instructor_name || "—") },
       { label: "ظرفیت", cell: r => `<div class="num" style="font-size:13px">${fa(r.enrolled)} از ${fa(r.capacity)}</div>${bar(r.enrolled, r.capacity)}` },
-      { label: "وضعیت اجرا", cell: r => `${activeBadge(r)}<div class="muted" style="font-size:11px;margin-top:3px">${esc(LABELS.course_status[r.course_status] || r.course_status || "فعال")}</div>` },
+      { label: "وضعیت اجرا", cell: r => courseStatusBadge(r) },
     ],
     fields: () => [
-      { name: "title", label: "عنوان دوره", required: true, full: true },
+      { name: "title", label: "عنوان دوره", required: true, full: true, maxlength: 120,
+        validate: v => !v ? "عنوان دوره را وارد کنید." : "" },
       { name: "category", label: "دسته", type: "select", required: true, options: Object.entries(LABELS.category).map(([value, label]) => ({ value, label })) },
       { name: "delivery_mode", label: "شیوه برگزاری", type: "select", required: true, options: Object.entries(LABELS.delivery_mode).map(([value, label]) => ({ value, label })) },
-      { name: "level", label: "سطح" },
+      { name: "level", label: "سطح", maxlength: 60 },
       { name: "instructor", label: "مربی", type: "select", options: instOpts },
-      { name: "capacity", label: "ظرفیت", type: "number", required: true, min: 1 },
-      { name: "fee", label: "شهریه دوره (تومان)", type: "number", min: 0 },
-      { name: "start_date", label: "تاریخ شروع (شمسی)", type: "date" },
-      { name: "end_date", label: "تاریخ پایان (شمسی)", type: "date" },
+      { name: "capacity", label: "ظرفیت", type: "text", required: true, ltr: true, maxlength: 6,
+        validate: v => {
+          if (v === "") return "ظرفیت را وارد کنید.";
+          if (/[^0-9۰-۹٠-٩]/.test(v)) return "ظرفیت فقط باید با عدد نوشته شود.";
+          return Number(toEnDigits(v)) < 1 ? "ظرفیت باید حداقل ۱ باشد." : "";
+        } },
+      { name: "fee", label: "شهریه دوره (تومان)", type: "text",
+        validate: v => /[^0-9۰-۹٠-٩,،]/.test(v) ? "شهریه فقط باید با عدد نوشته شود." : "" },
+      { name: "start_date", label: "تاریخ شروع (شمسی)", type: "date",
+        validate: v => !v || /^\d{4}\/\d{2}\/\d{2}$/.test(toEnDigits(v)) ? "" : "تاریخ شروع را مثل ۱۴۰۵/۰۹/۲۵ وارد کنید." },
+      { name: "end_date", label: "تاریخ پایان (شمسی)", type: "date",
+        validate: (v, form) => {
+          if (!v) return "";
+          const end = toEnDigits(v);
+          if (!/^\d{4}\/\d{2}\/\d{2}$/.test(end)) return "تاریخ پایان را مثل ۱۴۰۵/۰۹/۲۵ وارد کنید.";
+          const sEl = form && form.elements.start_date;
+          const start = sEl ? toEnDigits(sEl.value) : "";
+          return /^\d{4}\/\d{2}\/\d{2}$/.test(start) && end < start ? "تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد." : "";
+        } },
       {
         name: "course_status", label: "وضعیت برگزاری دوره", type: "select", required: true, options: [
-          { value: "active", label: "فعال / در حال برگزاری" },
-          { value: "completed", label: "برگزار شده" },
+          { value: "active", label: "فعال" },
           { value: "cancelled", label: "لغو شده" },
         ]
       },
@@ -589,6 +654,17 @@ async function viewCourses(host) {
       { name: "description", label: "توضیحات", type: "textarea", full: true },
     ],
     defaults: { category: "educational", delivery_mode: "in_person", course_status: "active", color: "blue", capacity: 25, fee: 0, is_active: true },
+    onFormOpen: form => {
+      const el = form.elements.fee;
+      if (!el) return;
+      el.setAttribute("inputmode", "numeric");
+      el.addEventListener("input", () => formatFeeInput(el));
+      formatFeeInput(el);
+    },
+    prepare: payload => {
+      payload.fee = Number(toEnDigits(payload.fee).replace(/\D/g, "") || 0);
+      payload.capacity = Number(toEnDigits(payload.capacity) || 0);
+    },
     deleteMessage: r => `دوره «${r.title}» حذف شود؟ (سابقه آن در گزارش‌های سالانه و ماهانه حفظ خواهد شد)`,
     extraActions: () => `<button class="btn btn--sm" data-act="attendance" type="button">حضور و غیاب</button> <button class="btn btn--sm" data-act="students" type="button">دانش‌آموزان</button> `,
     onAction: async (act, row, reload) => {
@@ -918,13 +994,22 @@ async function viewAccommodations(host) {
           { label: "وضعیت", cell: activeBadge },
         ],
         fields: [
-          { name: "name", label: "نام اقامتگاه", required: true, full: true },
-          { name: "address", label: "آدرس", full: true },
+          { name: "name", label: "نام اقامتگاه", required: true, full: true, maxlength: 120,
+            validate: v => !v ? "نام اقامتگاه را وارد کنید." : /[A-Za-z0-9۰-۹٠-٩]/.test(v) ? "نام اقامتگاه فقط باید با حروف فارسی نوشته شود." : "" },
+          { name: "address", label: "آدرس", full: true, maxlength: 255,
+            validate: v => /[A-Za-z]/.test(v) ? "آدرس باید با حروف فارسی نوشته شود." : "" },
           { name: "gender", label: "مخصوص", type: "select", required: true, options: [{ value: "male", label: "پسران" }, { value: "female", label: "دختران" }, { value: "mixed", label: "مختلط / خانواده" }] },
-          { name: "capacity", label: "ظرفیت کل (نفر)", type: "number", required: true, min: 1 },
+          { name: "capacity", label: "ظرفیت کل (نفر)", type: "text", required: true, ltr: true, maxlength: 6,
+            validate: v => {
+              if (v === "") return "ظرفیت را وارد کنید.";
+              if (/[^0-9۰-۹٠-٩]/.test(v)) return "ظرفیت فقط باید با عدد نوشته شود.";
+              const n = Number(toEnDigits(v));
+              return n < 1 ? "ظرفیت باید حداقل ۱ باشد." : "";
+            } },
           { name: "is_active", label: "فعال", type: "checkbox" },
         ],
         defaults: { gender: "mixed", capacity: 20, is_active: true },
+        prepare: p => { p.capacity = Number(toEnDigits(p.capacity)); },
         deleteMessage: r => `اقامتگاه «${r.name}» حذف شود؟`,
       });
     } else {
@@ -964,16 +1049,50 @@ async function viewAccommodations(host) {
             f.push({ name: "user", label: "حساب کاربری مرتبط (اختیاری)", type: "select", options: users.filter(u => u.role !== "admin").map(u => ({ value: u.id, label: u.full_name || u.username })) });
           }
           f.push(
-            { name: "full_name", label: "نام و نام خانوادگی متقاضی / سرپرست", required: true },
-            { name: "national_code", label: "کد ملی", required: true, ltr: true },
-            { name: "phone", label: "شماره تماس", required: true, ltr: true },
+            { name: "full_name", label: "نام و نام خانوادگی متقاضی / سرپرست", required: true, maxlength: 120,
+              validate: v => !v ? "نام و نام خانوادگی را وارد کنید." : /[A-Za-z0-9۰-۹٠-٩]/.test(v) ? "نام فقط باید با حروف فارسی نوشته شود." : "" },
+            { name: "national_code", label: "کد ملی", required: true, ltr: true, maxlength: 10,
+              validate: v => {
+                if (!v) return "کد ملی را وارد کنید.";
+                const e = toEnDigits(v);
+                if (/\D/.test(e)) return "کد ملی فقط باید با عدد نوشته شود.";
+                return e.length !== 10 ? "کد ملی باید ۱۰ رقم باشد." : "";
+              } },
+            { name: "phone", label: "شماره تماس", required: true, ltr: true, maxlength: 11,
+              validate: v => {
+                if (!v) return "شماره تماس را وارد کنید.";
+                const e = toEnDigits(v);
+                if (/\D/.test(e)) return "شماره تماس فقط باید با عدد نوشته شود.";
+                if (e.length >= 2 && !e.startsWith("09")) return "شماره موبایل باید با 09 شروع شود.";
+                return e.length !== 11 ? "شماره موبایل باید ۱۱ رقم باشد." : "";
+              } },
             { name: "gender", label: "بخش / جنسیت", type: "select", required: true, options: [{ value: "male", label: "پسران / آقایان" }, { value: "female", label: "دختران / بانوان" }, { value: "family", label: "خانواده / مختلط" }] },
             { name: "room_type", label: "نوع اسکان", type: "select", required: true, options: Object.entries(LABELS.room_type).map(([value, label]) => ({ value, label })) },
-            { name: "guests_count", label: "تعداد نفرات", type: "number", required: true, min: 1 },
-            { name: "organization", label: "نام مدرسه / شهر / واحد اعزام‌کننده" },
-            { name: "purpose", label: "علت اقامت / عنوان اردو یا برنامه" },
-            { name: "check_in", label: "تاریخ ورود (شمسی)", type: "date", required: true },
-            { name: "check_out", label: "تاریخ خروج (شمسی)", type: "date", required: true },
+            { name: "guests_count", label: "تعداد نفرات", type: "text", required: true, ltr: true,
+              validate: v => {
+                if (!v) return "تعداد نفرات را وارد کنید.";
+                const e = toEnDigits(v);
+                if (/\D/.test(e)) return "تعداد نفرات فقط باید با عدد نوشته شود.";
+                return Number(e) < 1 ? "تعداد نفرات باید حداقل ۱ باشد." : "";
+              } },
+            { name: "organization", label: "نام مدرسه / شهر / واحد اعزام‌کننده", maxlength: 160,
+              validate: v => /[A-Za-z0-9۰-۹٠-٩]/.test(v) ? "نام مدرسه یا شهر فقط باید با حروف فارسی نوشته شود (عدد و حروف انگلیسی مجاز نیست)." : "" },
+            { name: "purpose", label: "علت اقامت / عنوان اردو یا برنامه", maxlength: 160,
+              validate: v => /[A-Za-z0-9۰-۹٠-٩]/.test(v) ? "علت اقامت فقط باید با حروف فارسی نوشته شود (عدد و حروف انگلیسی مجاز نیست)." : "" },
+            { name: "check_in", label: "تاریخ ورود (شمسی)", type: "date", required: true,
+              validate: v => {
+                if (!v) return "تاریخ ورود را وارد کنید.";
+                return /^\d{4}\/\d{2}\/\d{2}$/.test(toEnDigits(v)) ? "" : "تاریخ ورود را مثل ۱۴۰۵/۰۹/۲۵ وارد کنید.";
+              } },
+            { name: "check_out", label: "تاریخ خروج (شمسی)", type: "date", required: true,
+              validate: (v, form) => {
+                if (!v) return "تاریخ خروج را وارد کنید.";
+                const out = toEnDigits(v);
+                if (!/^\d{4}\/\d{2}\/\d{2}$/.test(out)) return "تاریخ خروج را مثل ۱۴۰۵/۰۹/۲۶ وارد کنید.";
+                const inEl = form && form.elements.check_in;
+                const inVal = inEl ? toEnDigits(inEl.value) : "";
+                return /^\d{4}\/\d{2}\/\d{2}$/.test(inVal) && out <= inVal ? "تاریخ خروج باید بعد از تاریخ ورود باشد." : "";
+              } },
             { name: "arrival_time", label: "ساعت تقریبی ورود", type: "time" },
           );
           if (canFin) {
@@ -989,6 +1108,11 @@ async function viewAccommodations(host) {
           return f;
         },
         defaults: { check_in: todayISO(), guests_count: 1, gender: "male", room_type: "dorm", status: "pending", commitment_accepted: true, needs_catering: false, base_amount: 0, discount_amount: 0 },
+        prepare: p => {
+          p.national_code = toEnDigits(p.national_code);
+          p.phone = toEnDigits(p.phone);
+          p.guests_count = Number(toEnDigits(p.guests_count) || 1);
+        },
         deleteMessage: r => `درخواست اقامت «${r.full_name || r.user_name}» حذف شود؟ (سابقه در گزارش‌ها باقی می‌ماند)`,
         extraActions: () => hasPerm("final_approve")
           ? `<button class="btn btn--sm btn--primary" data-act="approve_contract" type="button">تأیید نهایی و صدور قرارداد</button> `
