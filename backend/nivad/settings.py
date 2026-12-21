@@ -112,7 +112,7 @@ if os.environ.get("DB_ENGINE", "mysql") == "sqlite":
 else:
     _db_name = os.environ.get("DB_NAME", "nivad_kanon")
     _db_user = os.environ.get("DB_USER", "root")
-    _db_password = os.environ.get("DB_PASSWORD", "SobhanA2026")
+    _db_password = os.environ.get("DB_PASSWORD", "EmadAE7*")
     _db_host = os.environ.get("DB_HOST", "127.0.0.1")
     _db_port = os.environ.get("DB_PORT", "3306")
     _ensure_mysql_database(_db_name, _db_user, _db_password, _db_host, _db_port)

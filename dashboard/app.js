@@ -553,11 +553,51 @@ async function viewBookings(host) {
             { value: "سالن ورزشی", label: "سالن ورزشی" },
           ]
         },
-        { name: "event_title", label: "عنوان برنامه / رویداد", required: true },
-        { name: "full_name", label: "نام و نام خانوادگی متقاضی", required: true },
-        { name: "national_code", label: "کد ملی", ltr: true },
+        { name: "event_title", label: "عنوان برنامه / رویداد", required: true,
+          validate: v => !v ? "عنوان برنامه را وارد کنید." : /[A-Za-z]/.test(v)? "عنوان برنامه / رویداد را فقط باید با حروف فارسی نوشته شود.": "" },
+        { name: "full_name", label: "نام و نام خانوادگی متقاضی", required: true, persianOnly:true,
+          validate: v => !v ? "عنوان نام و نام خانوادگی متقاضی را وارد کنید." : /[A-Za-z0-9۰-۹٠-٩]/.test(v)? "عنوان نام و نام خانوادگی فقط باید با حروف فارسی نوشته شود.": "" },
+        { 
+          name: "national_code",
+          label: "کد ملی",
+          required: true,
+          ltr: true,
+          maxlength:10,
+          hint: "کد ملی باید دقیقاً ۱۰ رقم باشد.",
+          validate: value => {
+            const code = toEnDigits(String(value || "").trim());
+
+            if (!code) return "وارد کردن کد ملی الزامی است.";
+            if (!/^\d{10}$/.test(code)) {
+              return "کد ملی باید دقیقاً ۱۰ رقم باشد.";
+            }
+
+            return "";
+          },
+        },
         { name: "organization", label: "سازمان / مدرسه / واحد درخواست‌کننده" },
-        { name: "phone", label: "شماره تماس", required: true, ltr: true },
+        {
+          name: "phone",
+          label: "شماره تماس",
+          type: "tel",
+          required: true,
+          ltr: true,
+          maxlength: 11,
+          hint: "شماره تماس باید با 09 شروع شده و دقیقاً 11 رقم باشد.",
+          validate: value => {
+            const phone = toEnDigits(String(value || "").trim());
+
+            if (!phone) {
+              return "وارد کردن شماره تماس الزامی است.";
+            }
+
+            if (!/^09\d{9}$/.test(phone)) {
+              return "شماره تماس باید با 09 شروع شده و دقیقاً 11 رقم باشد.";
+            }
+
+            return "";
+          },
+        },
         { name: "booking_date", label: "تاریخ برگزاری (شمسی)", type: "date", required: true },
         { name: "attendees", label: "تعداد شرکت‌کنندگان", type: "number", required: true, min: 1 },
         { name: "start_time", label: "ساعت شروع", type: "time", required: true },
@@ -620,12 +660,13 @@ async function viewCourses(host) {
       { label: "وضعیت اجرا", cell: r => courseStatusBadge(r) },
     ],
     fields: () => [
-      { name: "title", label: "عنوان دوره", required: true, full: true, maxlength: 120,
-        validate: v => !v ? "عنوان دوره را وارد کنید." : "" },
+      { name: "title", label: "عنوان دوره", required: true, full: true, maxlength: 120, full: true, persianOnly: true,
+        validate: v => !v ? "عنوان دوره را وارد کنید." : /[A-Za-z]/.test(v)? "عنوان دوره فقط باید با حروف فارسی نوشته شود.": "" },
       { name: "category", label: "دسته", type: "select", required: true, options: Object.entries(LABELS.category).map(([value, label]) => ({ value, label })) },
       { name: "delivery_mode", label: "شیوه برگزاری", type: "select", required: true, options: Object.entries(LABELS.delivery_mode).map(([value, label]) => ({ value, label })) },
-      { name: "level", label: "سطح", maxlength: 60 },
-      { name: "instructor", label: "مربی", type: "select", options: instOpts },
+      { name: "level", label: "سطح", required:true, maxlength: 60,
+        validate: v => !v ? "عنوان سطح را وارد کنید." : "" },
+      { name: "instructor", label: "مربی", type: "select", required:true, options: instOpts },
       { name: "capacity", label: "ظرفیت", type: "text", required: true, ltr: true, maxlength: 6,
         validate: v => {
           if (v === "") return "ظرفیت را وارد کنید.";
@@ -634,9 +675,9 @@ async function viewCourses(host) {
         } },
       { name: "fee", label: "شهریه دوره (تومان)", type: "text",
         validate: v => /[^0-9۰-۹٠-٩,،]/.test(v) ? "شهریه فقط باید با عدد نوشته شود." : "" },
-      { name: "start_date", label: "تاریخ شروع (شمسی)", type: "date",
+      { name: "start_date", label: "تاریخ شروع (شمسی)", type: "date", required:true,
         validate: v => !v || /^\d{4}\/\d{2}\/\d{2}$/.test(toEnDigits(v)) ? "" : "تاریخ شروع را مثل ۱۴۰۵/۰۹/۲۵ وارد کنید." },
-      { name: "end_date", label: "تاریخ پایان (شمسی)", type: "date",
+      { name: "end_date", label: "تاریخ پایان (شمسی)", type: "date", required:true,
         validate: (v, form) => {
           if (!v) return "";
           const end = toEnDigits(v);
@@ -707,27 +748,112 @@ async function viewEnrollments(host) {
         f.push({ name: "student", label: "کاربر دانش‌آموز (اختیاری)", type: "select", emptyLabel: "ایجاد خودکار از مشخصات زیر…", options: userOpts });
       }
       f.push(
-        { name: "full_name", label: "نام و نام خانوادگی دانش‌آموز", required: true },
-        { name: "national_code", label: "کد ملی", ltr: true },
-        { name: "phone", label: "شماره تماس والدین (پدر یا مادر)", required: true, ltr: true, hint: "الزاماً شماره موبایل والدین (شروع با 09)" },
-        { name: "grade", label: "پایه تحصیلی / رده سنی" },
-        { name: "school_name", label: "نام مدرسه" },
+        { name: "full_name", label: "نام و نام خانوادگی دانش‌آموز", required: true, persianOnly:true,
+           validate: v => !v ? "عنوان نام و نام خانوادگی دانش آموز را وارد کنید." : /[A-Za-z0-9۰-۹٠-٩]/.test(v)? "عنوان نام و نام خانوادگی فقط باید با حروف فارسی نوشته شود.": "" },
+        { 
+          name: "national_code",
+          label: "کد ملی",
+          required: true,
+          ltr: true,
+          maxlength:10,
+          hint: "کد ملی باید دقیقاً ۱۰ رقم باشد.",
+          validate: value => {
+            const code = toEnDigits(String(value || "").trim());
+
+            if (!code) return "وارد کردن کد ملی الزامی است.";
+            if (!/^\d{10}$/.test(code)) {
+              return "کد ملی باید دقیقاً ۱۰ رقم باشد.";
+            }
+
+            return "";
+          },
+        },
+        {
+          name: "phone",
+          label: "شماره تماس والدین (پدر یا مادر)",
+          required: true,
+          ltr: true,
+          maxlength: 11,
+          hint: "شماره موبایل باید با 09 شروع شده و دقیقاً 11 رقم باشد.",
+          validate: value => {
+            const phone = toEnDigits(String(value || "").trim());
+
+            if (!phone) {
+              return "وارد کردن شماره موبایل والدین الزامی است.";
+            }
+
+            if (!/^09\d{9}$/.test(phone)) {
+              return "شماره موبایل باید با 09 شروع شده و دقیقاً 11 رقم باشد.";
+            }
+
+            return "";
+          },
+        },
+        {
+          name: "grade",
+          label: "پایه تحصیلی / رده سنی",
+          type: "select",
+          required: true,
+          options: [
+            { value: "ابتدایی", label: "ابتدایی" },
+            { value: "متوسطه اول", label: "متوسطه اول" },
+            { value: "متوسطه دوم", label: "متوسطه دوم" },
+          ],
+        },
+        {
+          name: "school_name",
+          label: "نام مدرسه",
+          required: true,
+          validate: value => {
+            if (!String(value || "").trim()) {
+              return "وارد کردن نام مدرسه الزامی است.";
+            }
+
+            if (/[A-Za-z]/.test(value)) {
+              return "نام مدرسه نباید شامل حروف انگلیسی باشد.";
+            }
+
+            return "";
+          },
+        },
         { name: "status", label: "وضعیت ثبت‌نام", type: "select", required: true, options: [{ value: "approved", label: "تأیید شده" }, { value: "pending", label: "در انتظار بررسی" }, { value: "rejected", label: "رد شده" }] },
         { name: "note", label: "توضیحات", type: "textarea", full: true },
       );
       return f;
     },
     onFormOpen: form => {
-      const stuSelect = form.elements.student;
-      if (!stuSelect) return;
+
+    /* =====================================
+      STUDENT AUTO FILL
+    ===================================== */
+
+    const stuSelect = form.elements.student;
+
+    if (stuSelect) {
+
       stuSelect.addEventListener("change", () => {
+
         const u = userMap.get(String(stuSelect.value));
+
         if (!u) return;
-        if (u.full_name && !form.elements.full_name.value) form.elements.full_name.value = u.full_name;
-        if (u.phone && !form.elements.phone.value) form.elements.phone.value = u.phone;
-        if (u.national_code && !form.elements.national_code.value) form.elements.national_code.value = u.national_code;
+
+        if (u.full_name && !form.elements.full_name.value) {
+          form.elements.full_name.value = u.full_name;
+        }
+
+        if (u.phone && !form.elements.phone.value) {
+          form.elements.phone.value = u.phone;
+        }
+
+        if (u.national_code && !form.elements.national_code.value) {
+          form.elements.national_code.value = u.national_code;
+        }
+
       });
-    },
+
+    }
+
+},
     defaults: { status: "approved" },
     deleteMessage: r => `ثبت‌نام «${r.full_name}» در دوره «${r.course_title}» حذف شود؟`,
     extraActions: () => `<button class="btn btn--sm" data-act="go_attendance" type="button">حضور و غیاب</button> `,
@@ -952,15 +1078,49 @@ function viewInstructors(host) {
     searchKeys: ["full_name", "specialty", "phone", "employment_type_label"],
     columns: cols,
     fields: [
-      { name: "full_name", label: "نام و نام خانوادگی", required: true },
+      { name: "full_name", label: "نام و نام خانوادگی", required: true, persianOnly:true, 
+        validate: v => !v ? "عنوان نام و نام خانوادگی را وارد کنید." : /[A-Za-z0-9۰-۹٠-٩]/.test(v)? "عنوان نام و نام خانوادگی فقط باید با حروف فارسی نوشته شود.": "" },
       {
         name: "employment_type", label: "نوع همکاری / استخدام", type: "select", required: true, options: [
           { value: "official_moe", label: "مربی رسمی آموزش و پرورش" },
           { value: "contractual", label: "مربی قراردادی" },
         ]
       },
-      { name: "specialty", label: "تخصص" },
-      { name: "phone", label: "تلفن", type: "tel", ltr: true },
+      {
+        name: "specialty",
+        label: "تخصص",
+        required: true,
+        validate: value => {
+          if (!String(value || "").trim()) {
+            return "وارد کردن تخصص مربی الزامی است.";
+          }
+
+          return "";
+        },
+      },
+
+      {
+        name: "phone",
+        label: "تلفن",
+        type: "tel",
+        required: true,
+        ltr: true,
+        maxlength: 11,
+        hint: "شماره تلفن باید با 09 شروع شده و دقیقاً 11 رقم باشد.",
+        validate: value => {
+          const phone = toEnDigits(String(value || "").trim());
+
+          if (!phone) {
+            return "وارد کردن شماره تلفن الزامی است.";
+          }
+
+          if (!/^09\d{9}$/.test(phone)) {
+            return "شماره تلفن باید با 09 شروع شده و دقیقاً 11 رقم باشد.";
+          }
+
+          return "";
+        },
+      },
       { name: "is_active", label: "فعال", type: "checkbox" },
       { name: "bio", label: "توضیحات / مدرک", type: "textarea", full: true },
     ],
