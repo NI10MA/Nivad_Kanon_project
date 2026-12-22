@@ -2196,14 +2196,6 @@ button {
   }
 }
 
-@media (max-width: 900px) {
-  .site-footer {
-    flex-wrap: wrap;
-    justify-content: center;
-    padding: 25px 20px;
-    gap: 22px;
-  }
-
   .footer-brand {
     width: 100%;
     justify-content: center;
@@ -2219,21 +2211,11 @@ button {
     order: 3;
   }
 }
-
-@media (max-width: 500px) {
-  .footer-nav {
-    gap: 15px;
-  }
-
-  .footer-nav a {
-    font-size: 10px;
-    padding: 0 5px;
-  }
-
-  .footer-brand-text h3 {
-    font-size: 13px;
-  }
+.footer-bottom{
+  order: 4;
 }
+
+
 
 @media (prefers-reduced-motion: reduce) {
 
@@ -2493,4 +2475,63 @@ button {
 .course-card__button:hover,
 .login-button:hover {
   color: #101b35;
+}
+/* ===== Footer responsive fix ===== */
+.header-auth {
+  display: flex;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .site-footer { padding: 0; }
+  .wave-footer-wrap { height: 60px; margin-bottom: -2px; }
+
+  .footer-inner { 
+    padding: 18px 16px 16px; 
+    gap: 20px; 
+  }
+
+  .footer-brand { 
+    flex-direction: column-reverse; 
+    text-align: center; 
+    gap: 10px; 
+  }
+  .footer-brand-text h3 { 
+    font-size: 17px; 
+    line-height: 1.7; 
+  }
+
+  .footer-nav { 
+    font-size: 14px; 
+    gap: 10px 16px; 
+    max-width: 340px; 
+  }
+  .footer-nav a,
+  .footer-nav a:hover { 
+    font-size: inherit; 
+    padding: 0; 
+    transform: none; 
+  }
+
+  .footer-socials { gap: 14px; }
+  .footer-socials a { 
+    width: 44px; 
+    height: 44px; 
+    font-size: 22px; 
+  }
+
+  .footer-bottom { padding-top: 14px; }
+  .footer-bottom p { font-size: 12px; line-height: 1.9; }
+  .footer-credit a { font-size: 14px; }
+}
+
+@media (max-width: 480px) {
+  .wave-footer-wrap { height: 48px; }
+  .footer-logo { width: 52px; height: 52px; }
+  .footer-nav { font-size: 13px; }
+  .footer-socials a { 
+    width: 40px; 
+    height: 40px; 
+    font-size: 20px; 
+  }
 }
