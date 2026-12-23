@@ -82,7 +82,7 @@
     }
     const response = await fetch(API + path, { ...options, method, headers, credentials: "same-origin" });
     let data = {};
-    try { data = await response.json(); } catch (_) { }
+    try { data = await response.json(); } catch (_) {}
     if (!response.ok) {
       const e = new Error(data.error || `خطای سرور (${response.status})`);
       e.status = response.status;
@@ -125,7 +125,7 @@
         }
         return u;
       }
-    } catch (_) { }
+    } catch (_) {}
     return null;
   }
 
@@ -263,6 +263,41 @@
     const preview = $("#selectedCoursePreview");
     if (!form || !select) return;
 
+    // بررسی وضعیت ورود کاربر — ثبت‌نام دوره فقط برای کاربران واردشده مجاز است
+    const sessionUser = await loadSessionUser();
+    const currentNext = "course-register.html" + (location.search || "");
+    if (!sessionUser) {
+      const gate = document.createElement("div");
+      gate.id = "courseAuthGate";
+      gate.className = "public-form";
+      gate.innerHTML = `
+        <h2 style="margin-top:0">ورود به حساب کاربری الزامی است</h2>
+        <p class="form-intro">
+          برای ثبت‌نام در دوره‌های آموزشی و ورزشی کانون، ابتدا باید وارد حساب کاربری خود شوید یا یک حساب کاربری ایجاد کنید.
+          پس از ورود یا ثبت‌نام، به‌صورت خودکار به همین صفحه بازگردانده می‌شوید.
+        </p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;">
+          <a class="public-submit" href="Login.html?mode=login&next=${encodeURIComponent(currentNext)}" style="text-decoration:none;text-align:center;">
+            ورود به حساب کاربری
+            <i class="fa-solid fa-right-to-bracket"></i>
+          </a>
+          <a class="public-card-link public-card-link--gold" href="Login.html?mode=register&next=${encodeURIComponent(currentNext)}" style="padding:12px 22px;display:inline-flex;align-items:center;gap:8px;">
+            ایجاد حساب کاربری (ثبت‌نام)
+            <i class="fa-solid fa-user-plus"></i>
+          </a>
+        </div>
+      `;
+      form.hidden = true;
+      form.parentNode.insertBefore(gate, form);
+    } else {
+      const fnInput = $("#enrFullName");
+      const ncInput = $("#enrNationalCode");
+      const phInput = $("#enrPhone");
+      if (fnInput && !fnInput.value && sessionUser.full_name) fnInput.value = sessionUser.full_name;
+      if (ncInput && !ncInput.value && sessionUser.national_code) ncInput.value = sessionUser.national_code;
+      if (phInput && !phInput.value && sessionUser.phone) phInput.value = sessionUser.phone;
+    }
+
     let courses = [];
     const preselectedId = new URLSearchParams(location.search).get("course");
 
@@ -336,7 +371,11 @@
       msg.textContent = "";
       msg.className = "form-feedback";
       try {
-        await loadSessionUser();
+        const curUser = await loadSessionUser();
+        if (!curUser) {
+          location.href = `Login.html?mode=login&next=${encodeURIComponent("course-register.html" + (location.search || ""))}`;
+          return;
+        }
         const r = await api(`courses/${encodeURIComponent(chosenCourseId)}/enroll/`, {
           method: "POST",
           body: JSON.stringify({
@@ -357,7 +396,7 @@
           const refreshed = await api("courses/");
           courses = refreshed.courses || [];
           renderOptions(chosenCourseId);
-        } catch (_) { }
+        } catch (_) {}
         updatePreview();
       } catch (err) {
         msg.textContent = err.message;
@@ -575,15 +614,16 @@
         places
           .map(
             a =>
-              `<option value="${a.id}" data-gender="${a.gender}">${esc(a.name)} — ${genderLabel[a.gender] || ""
+              `<option value="${a.id}" data-gender="${a.gender}">${esc(a.name)} — ${
+                genderLabel[a.gender] || ""
               } (ظرفیت خالی: ${fa(a.available)} نفر)</option>`
           )
           .join("");
 
       host.innerHTML = places.length
         ? places
-          .map(
-            a => `
+            .map(
+              a => `
           <article class="accommodation-card">
             <div class="public-card-visual">
               <span class="public-card-badge">${genderLabel[a.gender] || "عمومی"}</span>
@@ -602,8 +642,8 @@
               </button>
             </div>
           </article>`
-          )
-          .join("")
+            )
+            .join("")
         : '<div class="public-empty">هنوز اقامتگاه فعالی در پنل مدیریت تعریف نشده است.</div>';
 
       host.querySelectorAll("[data-select-accommodation]").forEach(b =>

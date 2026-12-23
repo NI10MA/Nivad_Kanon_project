@@ -15,6 +15,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from .admin import ProfileAdmin
 from .models import (
     ContractInstance,
+    Course,
     DiscountRequest,
     HallBooking,
     PaymentTransaction,
@@ -253,8 +254,8 @@ class NivadSecurityTestSuite(TestCase):
 
     # ── تست ۱۲: کاربر فاقد مجوز نمی‌تواند سطح دسترسی خود را تغییر دهد (API و Django Admin) ──
     def test_12_unauthorized_user_cannot_escalate_access_level(self):
-        # الف) از طریق API مدیریت کاربران
-        for u in (self.expert, self.student, self.district1):
+        # الف) کارشناس و دانش‌آموز نمی‌توانند سطح دسترسی خود یا دیگران را تغییر دهند
+        for u in (self.expert, self.student):
             c = Client()
             c.force_login(u)
             resp = c.patch(
@@ -265,6 +266,23 @@ class NivadSecurityTestSuite(TestCase):
             self.assertEqual(resp.status_code, 403)
             u.profile.refresh_from_db()
             self.assertNotEqual(u.profile.access_level, "kanon_manager")
+
+        # ب) مدیر کانون نمی‌تواند نقش مدیر کانون یا مسئول ناحیه تعریف کند (فقط کارشناس کانون مجاز است)
+        c_mgr = Client()
+        c_mgr.force_login(self.manager)
+        r_forbid = self._post_json(c_mgr, "/api/dashboard/users/", {
+            "username": "new_mgr_test",
+            "password": self.pw,
+            "full_name": "تست مدیر",
+            "access_level": "kanon_manager",
+        })
+        self.assertEqual(r_forbid.status_code, 400)
+        r_forbid_edit = c_mgr.patch(
+            f"/api/dashboard/users/{self.district1.id}/",
+            data=json.dumps({"full_name": "تغییر غیرمجاز"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r_forbid_edit.status_code, 403)
 
         # ب) از طریق ProfileAdmin در Django Admin
         rf = RequestFactory()
@@ -307,3 +325,30 @@ class NivadSecurityTestSuite(TestCase):
         self.booking.refresh_from_db()
         self.assertEqual(self.tx.status, "paid")
         self.assertEqual(self.booking.payment_status, "paid")
+
+    # ── تست ۱۴: ثبت‌نام دوره بدون ورود به حساب کاربری مسدود است (401) ──
+    def test_14_course_enrollment_requires_authentication(self):
+        course = Course.objects.create(
+            title="دوره رباتیک مقدماتی",
+            category="educational",
+            delivery_mode="in_person",
+            capacity=20,
+            fee=500_000,
+            is_active=True,
+        )
+        payload = {
+            "course": course.id,
+            "full_name": "سارا احمدی",
+            "national_code": "1234567890",
+            "phone": "09181234567",
+        }
+        # کاربر واردنشده باید 401 بگیرد
+        c_anon = Client()
+        r_anon = self._post_json(c_anon, f"/api/public/courses/{course.id}/enroll/", payload)
+        self.assertEqual(r_anon.status_code, 401)
+
+        # کاربر واردشده می‌تواند در دوره ثبت‌نام کند
+        c_stu = Client()
+        c_stu.force_login(self.student)
+        r_ok = self._post_json(c_stu, f"/api/public/courses/{course.id}/enroll/", payload)
+        self.assertIn(r_ok.status_code, (200, 201))

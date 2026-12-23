@@ -32,10 +32,15 @@ from .models import (
 from .permissions import (
     ACCESS_LEVELS,
     DASHBOARD_ROLES,
+    PROFILE_ACCESS_CHOICES,
+    ROLE_SORT_ORDER,
+    can_manage_target_user,
+    get_assignable_roles,
     get_user_access_level,
     get_user_permissions,
     has_permission,
     is_dashboard_user,
+    is_district_higher_authority,
     is_kanon_manager,
     normalize_access_level,
 )
@@ -153,12 +158,12 @@ def validation_response(exc):
     return err(" ".join(exc.messages), 400)
 
 
-def user_dict(u):
+def user_dict(u, actor=None):
     p = getattr(u, "profile", None)
     level = get_user_access_level(u)
-    level_label = dict(ACCESS_LEVELS).get(level, level)
+    level_label = dict(PROFILE_ACCESS_CHOICES).get(level, level)
     is_dash = level in DASHBOARD_ROLES
-    return {
+    d = {
         "id": u.id,
         "username": u.username,
         "full_name": p.full_name if p else "",
@@ -169,10 +174,14 @@ def user_dict(u):
         "access_level": level,
         "access_level_label": level_label,
         "permissions": get_user_permissions(u),
+        "assignable_roles": get_assignable_roles(u),
         "is_active": u.is_active,
         "joined": u.date_joined.date().isoformat(),
         "joined_jalali": format_jalali(u.date_joined.date()),
     }
+    if actor is not None:
+        d["can_manage"] = can_manage_target_user(actor, u) and (u.pk != actor.pk)
+    return d
 
 
 def ensure_default_accommodations():
@@ -432,6 +441,11 @@ def _resolve_or_create_student(request, full_name, phone, national_code, course=
 
 @require_http_methods(["POST"])
 def public_enroll(request, course_id=None):
+    if not request.user.is_authenticated:
+        return err(
+            "برای ثبت‌نام در دوره، ابتدا باید وارد حساب کاربری خود شوید یا ثبت‌نام کنید.",
+            401,
+        )
     data = body_of(request)
     if data is None:
         return err("درخواست نامعتبر است.")
@@ -1592,12 +1606,21 @@ def _apply_user(user, data, creating, actor=None):
     if not requested_level and creating:
         requested_level = "expert"
     if requested_level and requested_level not in valid_levels:
-        raise ValidationError({"access_level": "نقش انتخاب‌شده معتبر نیست. نقش‌های مجاز: مدیر کانون، کارشناس اداری ناحیه ۱، کارشناس کانون."})
+        raise ValidationError({"access_level": "نقش انتخاب‌شده معتبر نیست. نقش‌های مجاز: مسئول ناحیه ۱، مدیر کانون، کارشناس کانون."})
 
     if requested_level in valid_levels:
         if actor and not has_permission(actor, "manage_roles"):
-            raise ValidationError({"access_level": "تنها مدیر کانون مجاز به تعیین یا تغییر نقش کاربران است."})
+            raise ValidationError({"access_level": "شما مجوز تعیین یا تغییر نقش کاربران را ندارید."})
+        if actor:
+            allowed_roles = get_assignable_roles(actor)
+            if requested_level not in allowed_roles:
+                if is_kanon_manager(actor):
+                    raise ValidationError({"access_level": "مدیر کانون صرفاً مجاز به تعریف یا تغییر نقش «کارشناس کانون» است؛ تعیین نقش مدیر کانون و مسئول ناحیه بر عهده مسئول ناحیه ۱ می‌باشد."})
+                raise ValidationError({"access_level": "مجاز به تخصیص این نقش کاربری نیستید."})
         user.is_staff = requested_level in DASHBOARD_ROLES
+        # اگر نقش کاربر دیگری از مسئول ناحیه ۱ به مدیر کانون یا کارشناس تغییر کرد، پرچم is_superuser را هم بردار
+        if not creating and actor and user.pk != actor.pk and requested_level != "district1_admin_expert":
+            user.is_superuser = False
 
     if "is_active" in data:
         user.is_active = bool(data["is_active"])
@@ -1619,8 +1642,16 @@ def _apply_user(user, data, creating, actor=None):
 @require_http_methods(["GET", "POST"])
 def users_list(request):
     if request.method == "GET":
-        qs = User.objects.select_related("profile").order_by("-date_joined")
-        return JsonResponse({"items": [user_dict(u) for u in qs]})
+        qs = list(User.objects.select_related("profile").order_by("-date_joined"))
+        qs.sort(key=lambda u: (
+            ROLE_SORT_ORDER.get(get_user_access_level(u), 99),
+            (getattr(getattr(u, "profile", None), "full_name", "") or u.username).strip(),
+        ))
+        allowed = get_assignable_roles(request.user)
+        return JsonResponse({
+            "items": [user_dict(u, actor=request.user) for u in qs],
+            "assignable_roles": [{"value": k, "label": v} for k, v in ACCESS_LEVELS if k in allowed],
+        })
     data = body_of(request)
     if data is None:
         return err("درخواست نامعتبر است.")
@@ -1629,7 +1660,7 @@ def users_list(request):
         _apply_user(user, data, creating=True, actor=request.user)
     except ValidationError as e:
         return validation_response(e)
-    return JsonResponse(user_dict(user), status=201)
+    return JsonResponse(user_dict(user, actor=request.user), status=201)
 
 
 @perm_required("manage_roles")
@@ -1640,16 +1671,30 @@ def users_detail(request, pk):
     except User.DoesNotExist:
         return err("یافت نشد.", 404)
     if request.method == "GET":
-        return JsonResponse(user_dict(user))
+        return JsonResponse(user_dict(user, actor=request.user))
     if user.pk == request.user.pk and request.method == "DELETE":
         return err("حساب خودتان را نمی‌توانید حذف کنید.", 400)
+    if user.pk != request.user.pk and not can_manage_target_user(request.user, user):
+        return err("شما فقط مجاز به مدیریت کاربران زیرمجموعه خود (کارشناس کانون) هستید.", 403)
     if request.method == "DELETE":
-        if not has_permission(request.user, "delete_records"):
-            return err("مجوز حذف کاربر ندارید.", 403)
+        if not (is_district_higher_authority(request.user) or has_permission(request.user, "delete_records")):
+            return err("مجوز حذف یا غیرفعال‌سازی کاربر ندارید.", 403)
+        hard = str(request.GET.get("hard") or "").strip().lower() in ("1", "true", "yes")
+        uname = user.username
+        if hard:
+            try:
+                user.delete()
+                _log_activity(request.user, "delete_user", "user", pk, f"حذف کامل کاربر {uname}")
+                return JsonResponse({"ok": True, "deleted": True})
+            except IntegrityError:
+                user.is_active = False
+                user.save(update_fields=["is_active"])
+                _log_activity(request.user, "deactivate_user", "user", pk, f"غیرفعال‌سازی کاربر {uname} (به دلیل داشتن سوابق)")
+                return JsonResponse({"ok": True, "deleted": False, "message": "این کاربر سوابق ثبت‌شده دارد؛ به‌جای حذف فیزیکی، حساب او غیرفعال شد."})
         user.is_active = False
         user.save(update_fields=["is_active"])
-        _log_activity(request.user, "deactivate_user", "user", pk, f"غیرفعال‌سازی کاربر {user.username}")
-        return JsonResponse({"ok": True})
+        _log_activity(request.user, "deactivate_user", "user", pk, f"غیرفعال‌سازی کاربر {uname}")
+        return JsonResponse({"ok": True, "deleted": False})
     data = body_of(request)
     if data is None:
         return err("درخواست نامعتبر است.")
@@ -1659,7 +1704,7 @@ def users_detail(request, pk):
         _apply_user(user, data, creating=False, actor=request.user)
     except ValidationError as e:
         return validation_response(e)
-    return JsonResponse(user_dict(user))
+    return JsonResponse(user_dict(user, actor=request.user))
 
 
 # ───────────────────────── enrollments & attendance ─────────────────────────

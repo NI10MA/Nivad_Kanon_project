@@ -38,16 +38,18 @@ const JALALI_MONTHS = [
 const LABELS = {
   category: { educational: "آموزشی", sports: "ورزشی" },
   delivery_mode: { in_person: "حضوری", online: "آنلاین" },
-  course_status: { active: "فعال", inactive: "غیرفعال", completed: "برگزار شده", cancelled: "لغو شده", deleted: "حذف شده (آرشیو)" },
+  course_status: { active: "فعال / در حال برگزاری", inactive: "غیرفعال", completed: "برگزار شده", cancelled: "لغو شده", deleted: "حذف شده (آرشیو)" },
   employment_type: { official_moe: "مربی رسمی آموزش و پرورش", contractual: "مربی قراردادی" },
   role: { admin: "مدیر", student: "کاربر" },
   access_level: {
     kanon_manager: "مدیر کانون",
-    district1_admin_expert: "کارشناس اداری ناحیه ۱",
+    district1_admin_expert: "مسئول ناحیه ۱ (کارشناس اداری ناحیه ۱)",
+    student: "دانش‌آموز / کاربر سایت",
     expert: "کارشناس کانون",
   },
   gender: { male: "پسران", female: "دختران", mixed: "مختلط / خانواده", family: "خانواده / مختلط" },
   room_type: { dorm: "اتاق خوابگاهی گروهی", suite: "سوئیت اختصاصی", vip: "اتاق ویژه مهمان" },
+  color: { blue: "آبی", purple: "بنفش", orange: "نارنجی", green: "سبز", pink: "صورتی", gold: "طلایی" },
   status: {
     pending: "در انتظار بررسی",
     awaiting_contract: "در انتظار امضای قرارداد",
@@ -173,16 +175,10 @@ function confirmBox(message, okLabel = "حذف") {
   });
 }
 
-function toEnDigits(s) {
-  return String(s ?? "")
-    .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
-    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
-}
-
 function formDialog({ title, fields, values = {}, submitLabel = "ذخیره", onSubmit, onOpen, headerHtml = "" }) {
   const input = f => {
     const v = values[f.name];
-    const attrs = `name="${esc(f.name)}"${f.required ? " required" : ""}${f.ltr ? ' dir="ltr"' : ""}${f.maxlength ? ` maxlength="${f.maxlength}"` : ""}`;
+    const attrs = `name="${esc(f.name)}"${f.required ? " required" : ""}${f.ltr ? ' dir="ltr"' : ""}`;
     if (f.type === "checkbox") {
       const checked = v === undefined ? (f.defaultChecked !== false) : !!v;
       return `<label class="check ${f.full ? "full" : ""}"><input type="checkbox" ${attrs} ${checked ? "checked" : ""}>${esc(f.label)}</label>`;
@@ -201,53 +197,30 @@ function formDialog({ title, fields, values = {}, submitLabel = "ذخیره", on
   };
   openDialog({
     title,
-    body: `${headerHtml}<form id="dlgForm" novalidate><div class="form-grid">${fields.map(input).join("")}</div></form>`,
-    foot: `<button class="btn btn--primary" type="submit" form="dlgForm">${esc(submitLabel)}</button><button class="btn" type="button" data-cancel>انصراف</button><span id="dlgErr" class="form-error" role="alert" style="margin:0;align-self:center;flex:1"></span>`,
+    body: `${headerHtml}<form id="dlgForm" novalidate><div class="form-grid">${fields.map(input).join("")}</div><p class="form-error" role="alert"></p></form>`,
+    foot: `<button class="btn btn--primary" type="submit" form="dlgForm">${esc(submitLabel)}</button><button class="btn" type="button" data-cancel>انصراف</button>`,
   });
-  const form = $("#dlgForm", dlg), errBox = $("#dlgErr", dlg);
+  const form = $("#dlgForm", dlg), errBox = $(".form-error", form);
   dlg.querySelector("[data-cancel]").onclick = () => dlg.close();
   attachJalaliIn(form);
   if (onOpen) onOpen(form);
-  const liveCheck = e => {
-    const el = e && e.target;
-    const f = el && fields.find(x => x.name === el.name);
-    if (!f || !f.validate) return;
-    const raw = el.type === "checkbox" ? el.checked : el.value;
-    const msg = f.validate(typeof raw === "string" ? raw.trim() : raw, form) || "";
-    errBox.textContent = msg;
-    el.setAttribute("aria-invalid", msg ? "true" : "false");
-  };
-  form.addEventListener("input", liveCheck);
-  form.addEventListener("change", liveCheck);
   const first = form.querySelector("input:not([type=hidden]),select,textarea");
   if (first) first.focus();
   form.addEventListener("submit", async e => {
     e.preventDefault();
     errBox.textContent = "";
-    form.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
     const data = {};
     fields.forEach(f => {
       const el = form.elements[f.name];
       if (!el) return;
       data[f.name] = f.type === "checkbox" ? el.checked : (el.value.trim ? el.value.trim() : el.value);
     });
-    const bad = [];
     for (const f of fields) {
       if (f.required && f.type !== "checkbox" && (data[f.name] === "" || data[f.name] === undefined)) {
-        bad.push({ f, msg: `«${f.label}» الزامی است.` });
-        continue;
+        errBox.textContent = `«${f.label}» الزامی است.`;
+        if (form.elements[f.name]) form.elements[f.name].focus();
+        return;
       }
-      if (f.validate) {
-        const msg = f.validate(data[f.name], form);
-        if (msg) bad.push({ f, msg });
-      }
-    }
-    if (bad.length) {
-      bad.forEach(({ f }) => { const el = form.elements[f.name]; if (el) el.setAttribute("aria-invalid", "true"); });
-      errBox.textContent = bad[0].msg;
-      const first = form.elements[bad[0].f.name];
-      if (first) first.focus();
-      return;
     }
     const btn = dlg.querySelector('[type="submit"]');
     btn.disabled = true;
@@ -276,11 +249,6 @@ const bar = (value, max, extra = "") => {
   return `<div class="bar ${pct >= 100 ? "full" : ""} ${extra}" role="img" aria-label="${fa(pct)} درصد"><i style="width:${pct}%"></i></div>`;
 };
 const activeBadge = r => r.is_active ? `<span class="badge badge--ok">فعال</span>` : `<span class="badge badge--bad">غیرفعال</span>`;
-const courseStatusBadge = r => {
-  if (r.course_status === "cancelled") return `<span class="badge badge--bad">لغو شده</span>`;
-  if (!r.is_active) return `<span class="badge badge--bad">غیرفعال</span>`;
-  return `<span class="badge badge--ok">فعال</span>`;
-};
 const statusBadge = (s, map = LABELS.status) => {
   const ok = ["approved", "paid", "sent", "signed"].includes(s);
   const bad = ["rejected", "failed", "overdue", "cancelled", "deleted", "inactive"].includes(s);
@@ -398,14 +366,12 @@ function openPosPaymentDialog(onDone) {
     headerHtml: `<div class="card" style="margin-bottom:12px;background:#f0fdf4;border-color:#86efac;font-size:13px">این پرداخت مستقیماً در گزارشات مالی به عنوان <strong>ورودی دستگاه پوز محلی (POS)</strong> محاسبه می‌شود.</div>`,
     fields: [
       { name: "title", label: "شرح پرداخت (مثلاً رزرو سالن ورزشی / شهریه دوره)", required: true, full: true },
-      {
-        name: "target_type", label: "منبع درآمد", type: "select", required: true, options: [
-          { value: "hall", label: "رزرو سالن" },
-          { value: "stay", label: "رزرو خوابگاه" },
-          { value: "course", label: "شهریه دوره" },
-          { value: "other", label: "سایر درآمدها" },
-        ]
-      },
+      { name: "target_type", label: "منبع درآمد", type: "select", required: true, options: [
+        { value: "hall", label: "رزرو سالن" },
+        { value: "stay", label: "رزرو خوابگاه" },
+        { value: "course", label: "شهریه دوره" },
+        { value: "other", label: "سایر درآمدها" },
+      ] },
       { name: "payer_name", label: "نام پرداخت‌کننده / متقاضی", required: true },
       { name: "payer_phone", label: "شماره تماس", ltr: true },
       { name: "base_amount", label: "مبلغ پایه (تومان)", type: "number", required: true, min: 1 },
@@ -546,58 +512,16 @@ async function viewBookings(host) {
     ],
     fields: () => {
       const f = [
-        {
-          name: "hall", label: "نوع سالن", type: "select", required: true, options: [
-            { value: "سالن اجتماعات", label: "سالن اجتماعات" },
-            { value: "سالن کنفرانس", label: "سالن کنفرانس" },
-            { value: "سالن ورزشی", label: "سالن ورزشی" },
-          ]
-        },
-        { name: "event_title", label: "عنوان برنامه / رویداد", required: true,
-          validate: v => !v ? "عنوان برنامه را وارد کنید." : /[A-Za-z]/.test(v)? "عنوان برنامه / رویداد را فقط باید با حروف فارسی نوشته شود.": "" },
-        { name: "full_name", label: "نام و نام خانوادگی متقاضی", required: true, persianOnly:true,
-          validate: v => !v ? "عنوان نام و نام خانوادگی متقاضی را وارد کنید." : /[A-Za-z0-9۰-۹٠-٩]/.test(v)? "عنوان نام و نام خانوادگی فقط باید با حروف فارسی نوشته شود.": "" },
-        { 
-          name: "national_code",
-          label: "کد ملی",
-          required: true,
-          ltr: true,
-          maxlength:10,
-          hint: "کد ملی باید دقیقاً ۱۰ رقم باشد.",
-          validate: value => {
-            const code = toEnDigits(String(value || "").trim());
-
-            if (!code) return "وارد کردن کد ملی الزامی است.";
-            if (!/^\d{10}$/.test(code)) {
-              return "کد ملی باید دقیقاً ۱۰ رقم باشد.";
-            }
-
-            return "";
-          },
-        },
+        { name: "hall", label: "نوع سالن", type: "select", required: true, options: [
+          { value: "سالن اجتماعات", label: "سالن اجتماعات" },
+          { value: "سالن کنفرانس", label: "سالن کنفرانس" },
+          { value: "سالن ورزشی", label: "سالن ورزشی" },
+        ] },
+        { name: "event_title", label: "عنوان برنامه / رویداد", required: true },
+        { name: "full_name", label: "نام و نام خانوادگی متقاضی", required: true },
+        { name: "national_code", label: "کد ملی", ltr: true },
         { name: "organization", label: "سازمان / مدرسه / واحد درخواست‌کننده" },
-        {
-          name: "phone",
-          label: "شماره تماس",
-          type: "tel",
-          required: true,
-          ltr: true,
-          maxlength: 11,
-          hint: "شماره تماس باید با 09 شروع شده و دقیقاً 11 رقم باشد.",
-          validate: value => {
-            const phone = toEnDigits(String(value || "").trim());
-
-            if (!phone) {
-              return "وارد کردن شماره تماس الزامی است.";
-            }
-
-            if (!/^09\d{9}$/.test(phone)) {
-              return "شماره تماس باید با 09 شروع شده و دقیقاً 11 رقم باشد.";
-            }
-
-            return "";
-          },
-        },
+        { name: "phone", label: "شماره تماس", required: true, ltr: true },
         { name: "booking_date", label: "تاریخ برگزاری (شمسی)", type: "date", required: true },
         { name: "attendees", label: "تعداد شرکت‌کنندگان", type: "number", required: true, min: 1 },
         { name: "start_time", label: "ساعت شروع", type: "time", required: true },
@@ -630,25 +554,6 @@ async function viewBookings(host) {
 async function viewCourses(host) {
   const instructors = await api.list("instructors");
   const instOpts = instructors.filter(i => i.is_active).map(i => ({ value: i.id, label: i.full_name }));
-  const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
-  const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
-  const toEnDigits = s => String(s ?? "")
-    .replace(/[۰-۹]/g, d => FA_DIGITS.indexOf(d))
-    .replace(/[٠-٩]/g, d => AR_DIGITS.indexOf(d));
-  const groupDigits = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const formatFeeInput = el => {
-    const caret = el.selectionStart ?? el.value.length;
-    const digitsBeforeCaret = toEnDigits(el.value.slice(0, caret)).replace(/\D/g, "").length;
-    const digits = toEnDigits(el.value).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-    const formatted = groupDigits(digits);
-    el.value = formatted;
-    let pos = 0, seen = 0;
-    while (pos < formatted.length && seen < digitsBeforeCaret) {
-      if (/\d/.test(formatted[pos])) seen++;
-      pos++;
-    }
-    el.setSelectionRange(pos, pos);
-  };
   await crud(host, {
     res: "courses", addLabel: "دوره جدید", addTitle: "دوره جدید", editTitle: "ویرایش دوره",
     searchKeys: ["title", "instructor_name", "level"],
@@ -657,56 +562,28 @@ async function viewCourses(host) {
       { label: "دسته / شیوه", cell: r => `${esc(LABELS.category[r.category] || r.category)}<div class="muted" style="font-size:12px">${esc(LABELS.delivery_mode[r.delivery_mode] || "حضوری")}</div>` },
       { label: "مربی", cell: r => esc(r.instructor_name || "—") },
       { label: "ظرفیت", cell: r => `<div class="num" style="font-size:13px">${fa(r.enrolled)} از ${fa(r.capacity)}</div>${bar(r.enrolled, r.capacity)}` },
-      { label: "وضعیت اجرا", cell: r => courseStatusBadge(r) },
+      { label: "وضعیت اجرا", cell: r => `${activeBadge(r)}<div class="muted" style="font-size:11px;margin-top:3px">${esc(LABELS.course_status[r.course_status] || r.course_status || "فعال")}</div>` },
     ],
     fields: () => [
-      { name: "title", label: "عنوان دوره", required: true, full: true, maxlength: 120, full: true, persianOnly: true,
-        validate: v => !v ? "عنوان دوره را وارد کنید." : /[A-Za-z]/.test(v)? "عنوان دوره فقط باید با حروف فارسی نوشته شود.": "" },
+      { name: "title", label: "عنوان دوره", required: true, full: true },
       { name: "category", label: "دسته", type: "select", required: true, options: Object.entries(LABELS.category).map(([value, label]) => ({ value, label })) },
       { name: "delivery_mode", label: "شیوه برگزاری", type: "select", required: true, options: Object.entries(LABELS.delivery_mode).map(([value, label]) => ({ value, label })) },
-      { name: "level", label: "سطح", required:true, maxlength: 60,
-        validate: v => !v ? "عنوان سطح را وارد کنید." : "" },
-      { name: "instructor", label: "مربی", type: "select", required:true, options: instOpts },
-      { name: "capacity", label: "ظرفیت", type: "text", required: true, ltr: true, maxlength: 6,
-        validate: v => {
-          if (v === "") return "ظرفیت را وارد کنید.";
-          if (/[^0-9۰-۹٠-٩]/.test(v)) return "ظرفیت فقط باید با عدد نوشته شود.";
-          return Number(toEnDigits(v)) < 1 ? "ظرفیت باید حداقل ۱ باشد." : "";
-        } },
-      { name: "fee", label: "شهریه دوره (تومان)", type: "text",
-        validate: v => /[^0-9۰-۹٠-٩,،]/.test(v) ? "شهریه فقط باید با عدد نوشته شود." : "" },
-      { name: "start_date", label: "تاریخ شروع (شمسی)", type: "date", required:true,
-        validate: v => !v || /^\d{4}\/\d{2}\/\d{2}$/.test(toEnDigits(v)) ? "" : "تاریخ شروع را مثل ۱۴۰۵/۰۹/۲۵ وارد کنید." },
-      { name: "end_date", label: "تاریخ پایان (شمسی)", type: "date", required:true,
-        validate: (v, form) => {
-          if (!v) return "";
-          const end = toEnDigits(v);
-          if (!/^\d{4}\/\d{2}\/\d{2}$/.test(end)) return "تاریخ پایان را مثل ۱۴۰۵/۰۹/۲۵ وارد کنید.";
-          const sEl = form && form.elements.start_date;
-          const start = sEl ? toEnDigits(sEl.value) : "";
-          return /^\d{4}\/\d{2}\/\d{2}$/.test(start) && end < start ? "تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد." : "";
-        } },
-      {
-        name: "course_status", label: "وضعیت برگزاری دوره", type: "select", required: true, options: [
-          { value: "active", label: "فعال" },
-          { value: "cancelled", label: "لغو شده" },
-        ]
-      },
+      { name: "level", label: "سطح" },
+      { name: "instructor", label: "مربی", type: "select", options: instOpts },
+      { name: "capacity", label: "ظرفیت", type: "number", required: true, min: 1 },
+      { name: "fee", label: "شهریه دوره (تومان)", type: "number", min: 0 },
+      { name: "start_date", label: "تاریخ شروع (شمسی)", type: "date" },
+      { name: "end_date", label: "تاریخ پایان (شمسی)", type: "date" },
+      { name: "course_status", label: "وضعیت برگزاری دوره", type: "select", required: true, options: [
+        { value: "active", label: "فعال / در حال برگزاری" },
+        { value: "completed", label: "برگزار شده" },
+        { value: "cancelled", label: "لغو شده" },
+      ] },
+      { name: "color", label: "رنگ کارت در سایت", type: "select", required: true, options: Object.entries(LABELS.color).map(([value, label]) => ({ value, label })) },
       { name: "is_active", label: "فعال (نمایش در سایت)", type: "checkbox" },
       { name: "description", label: "توضیحات", type: "textarea", full: true },
     ],
-    defaults: { category: "educational", delivery_mode: "in_person", course_status: "active", capacity: 25, fee: 0, is_active: true },
-    onFormOpen: form => {
-      const el = form.elements.fee;
-      if (!el) return;
-      el.setAttribute("inputmode", "numeric");
-      el.addEventListener("input", () => formatFeeInput(el));
-      formatFeeInput(el);
-    },
-    prepare: payload => {
-      payload.fee = Number(toEnDigits(payload.fee).replace(/\D/g, "") || 0);
-      payload.capacity = Number(toEnDigits(payload.capacity) || 0);
-    },
+    defaults: { category: "educational", delivery_mode: "in_person", course_status: "active", color: "blue", capacity: 25, fee: 0, is_active: true },
     deleteMessage: r => `دوره «${r.title}» حذف شود؟ (سابقه آن در گزارش‌های سالانه و ماهانه حفظ خواهد شد)`,
     extraActions: () => `<button class="btn btn--sm" data-act="attendance" type="button">حضور و غیاب</button> <button class="btn btn--sm" data-act="students" type="button">دانش‌آموزان</button> `,
     onAction: async (act, row, reload) => {
@@ -724,7 +601,7 @@ async function viewEnrollments(host) {
   const courses = await api.list("courses");
   let users = [];
   if (hasPerm("users")) {
-    try { users = await api.list("users"); } catch (_) { }
+    try { users = await api.list("users"); } catch (_) {}
   }
   const courseOpts = courses.map(c => ({ value: c.id, label: c.title }));
   const studentUsers = users.filter(u => u.role !== "admin");
@@ -748,112 +625,27 @@ async function viewEnrollments(host) {
         f.push({ name: "student", label: "کاربر دانش‌آموز (اختیاری)", type: "select", emptyLabel: "ایجاد خودکار از مشخصات زیر…", options: userOpts });
       }
       f.push(
-        { name: "full_name", label: "نام و نام خانوادگی دانش‌آموز", required: true, persianOnly:true,
-           validate: v => !v ? "عنوان نام و نام خانوادگی دانش آموز را وارد کنید." : /[A-Za-z0-9۰-۹٠-٩]/.test(v)? "عنوان نام و نام خانوادگی فقط باید با حروف فارسی نوشته شود.": "" },
-        { 
-          name: "national_code",
-          label: "کد ملی",
-          required: true,
-          ltr: true,
-          maxlength:10,
-          hint: "کد ملی باید دقیقاً ۱۰ رقم باشد.",
-          validate: value => {
-            const code = toEnDigits(String(value || "").trim());
-
-            if (!code) return "وارد کردن کد ملی الزامی است.";
-            if (!/^\d{10}$/.test(code)) {
-              return "کد ملی باید دقیقاً ۱۰ رقم باشد.";
-            }
-
-            return "";
-          },
-        },
-        {
-          name: "phone",
-          label: "شماره تماس والدین (پدر یا مادر)",
-          required: true,
-          ltr: true,
-          maxlength: 11,
-          hint: "شماره موبایل باید با 09 شروع شده و دقیقاً 11 رقم باشد.",
-          validate: value => {
-            const phone = toEnDigits(String(value || "").trim());
-
-            if (!phone) {
-              return "وارد کردن شماره موبایل والدین الزامی است.";
-            }
-
-            if (!/^09\d{9}$/.test(phone)) {
-              return "شماره موبایل باید با 09 شروع شده و دقیقاً 11 رقم باشد.";
-            }
-
-            return "";
-          },
-        },
-        {
-          name: "grade",
-          label: "پایه تحصیلی / رده سنی",
-          type: "select",
-          required: true,
-          options: [
-            { value: "ابتدایی", label: "ابتدایی" },
-            { value: "متوسطه اول", label: "متوسطه اول" },
-            { value: "متوسطه دوم", label: "متوسطه دوم" },
-          ],
-        },
-        {
-          name: "school_name",
-          label: "نام مدرسه",
-          required: true,
-          validate: value => {
-            if (!String(value || "").trim()) {
-              return "وارد کردن نام مدرسه الزامی است.";
-            }
-
-            if (/[A-Za-z]/.test(value)) {
-              return "نام مدرسه نباید شامل حروف انگلیسی باشد.";
-            }
-
-            return "";
-          },
-        },
+        { name: "full_name", label: "نام و نام خانوادگی دانش‌آموز", required: true },
+        { name: "national_code", label: "کد ملی", ltr: true },
+        { name: "phone", label: "شماره تماس والدین (پدر یا مادر)", required: true, ltr: true, hint: "الزاماً شماره موبایل والدین (شروع با 09)" },
+        { name: "grade", label: "پایه تحصیلی / رده سنی" },
+        { name: "school_name", label: "نام مدرسه" },
         { name: "status", label: "وضعیت ثبت‌نام", type: "select", required: true, options: [{ value: "approved", label: "تأیید شده" }, { value: "pending", label: "در انتظار بررسی" }, { value: "rejected", label: "رد شده" }] },
         { name: "note", label: "توضیحات", type: "textarea", full: true },
       );
       return f;
     },
     onFormOpen: form => {
-
-    /* =====================================
-      STUDENT AUTO FILL
-    ===================================== */
-
-    const stuSelect = form.elements.student;
-
-    if (stuSelect) {
-
+      const stuSelect = form.elements.student;
+      if (!stuSelect) return;
       stuSelect.addEventListener("change", () => {
-
         const u = userMap.get(String(stuSelect.value));
-
         if (!u) return;
-
-        if (u.full_name && !form.elements.full_name.value) {
-          form.elements.full_name.value = u.full_name;
-        }
-
-        if (u.phone && !form.elements.phone.value) {
-          form.elements.phone.value = u.phone;
-        }
-
-        if (u.national_code && !form.elements.national_code.value) {
-          form.elements.national_code.value = u.national_code;
-        }
-
+        if (u.full_name && !form.elements.full_name.value) form.elements.full_name.value = u.full_name;
+        if (u.phone && !form.elements.phone.value) form.elements.phone.value = u.phone;
+        if (u.national_code && !form.elements.national_code.value) form.elements.national_code.value = u.national_code;
       });
-
-    }
-
-},
+    },
     defaults: { status: "approved" },
     deleteMessage: r => `ثبت‌نام «${r.full_name}» در دوره «${r.course_title}» حذف شود؟`,
     extraActions: () => `<button class="btn btn--sm" data-act="go_attendance" type="button">حضور و غیاب</button> `,
@@ -892,39 +684,201 @@ async function enrollDialog(course, reload) {
 }
 
 /* — users & EXACT two dashboard roles (مدیر کانون و کارشناس) — */
-function viewUsers(host) {
-  const levelOpts = [
-    { value: "kanon_manager", label: "مدیر کانون (تأیید نهایی، دسترسی کامل مالی، تخفیف، اقساط، قرارداد مربیان و مدیریت نقش‌ها)" },
-    { value: "district1_admin_expert", label: "کارشناس اداری ناحیه ۱ (مسئول بالاتر — دسترسی کامل به تمام گزارشات و تأیید تخفیف بالای ۲۰٪)" },
-    { value: "expert", label: "کارشناس کانون (عملیاتی — بدون دسترسی مالی، بدون تغییر نقش و بدون تأیید نهایی)" },
+async function viewUsers(host) {
+  const ROLE_ORDER = { district1_admin_expert: 1, kanon_manager: 2, expert: 3, student: 4 };
+  const ALL_ROLE_OPTS = [
+    { value: "district1_admin_expert", label: "مسئول ناحیه ۱ (کارشناس اداری ناحیه ۱ — تعریف مدیر کانون و کارشناس، گزارشات کامل و تأیید تخفیف بالای ۲۰٪)" },
+    { value: "kanon_manager", label: "مدیر کانون (تأیید نهایی، مدیریت مالی، پوز، اقساط، تخفیف تا ۲۰٪ و تعیین نقش کارشناس کانون)" },
+    { value: "expert", label: "کارشناس کانون (عملیاتی — بدون دسترسی به تعیین نقش، بدون عملیات مالی و بدون تأیید نهایی)" },
   ];
-  return crud(host, {
-    res: "users", addLabel: "کاربر جدید", addTitle: "کاربر جدید", editTitle: "ویرایش کاربر و نقش",
-    searchKeys: ["full_name", "username", "phone", "national_code", "access_level_label"],
-    columns: [
-      { label: "نام", cell: r => `<strong>${esc(r.full_name || "—")}</strong>${r.national_code ? `<div class="muted" style="font-size:11px">کد ملی: ${esc(r.national_code)}</div>` : ""}` },
-      { label: "نام کاربری", cell: r => `<span dir="ltr">${esc(r.username)}</span>` },
-      { label: "شماره موبایل (والدین / بازیابی رمز)", cell: r => `<span dir="ltr" class="num">${esc(r.phone || "—")}</span>` },
-      { label: "نقش کاربری", cell: r => `<span class="badge ${r.access_level === "kanon_manager" ? "badge--ok" : (r.access_level === "district1_admin_expert" ? "badge--warn" : "")}">${esc(r.access_level_label || LABELS.access_level[r.access_level] || LABELS.role[r.role] || r.role)}</span>` },
-      { label: "عضویت (شمسی)", cell: r => esc(r.joined_jalali || faDate(r.joined)) },
-      { label: "وضعیت", cell: activeBadge },
-    ],
-    fields: editing => [
-      { name: "full_name", label: "نام و نام خانوادگی" },
-      { name: "national_code", label: "کد ملی", ltr: true },
-      { name: "phone", label: "شماره موبایل (والدین / برای بازیابی پیامکی رمز مدیر و کارشناس)", type: "tel", ltr: true, hint: "ثبت شماره موبایل معتبر برای بازیابی پیامکی رمز عبور ضروری است." },
-      { name: "username", label: "نام کاربری", required: true, ltr: true, hint: "حروف انگلیسی، عدد و زیرخط (۳ تا ۲۴ کاراکتر)" },
-      { name: "password", label: editing ? "رمز عبور جدید" : "رمز عبور", type: "password", required: !editing, ltr: true, hint: editing ? "خالی بگذارید تا تغییر نکند." : "حداقل ۸ کاراکتر شامل حرف و عدد" },
-      { name: "access_level", label: "نقش کاربری", type: "select", required: true, options: levelOpts, full: true },
-      { name: "is_active", label: "حساب فعال", type: "checkbox" },
-    ],
-    defaults: { access_level: "expert", is_active: true },
-    prepare: (p, editing) => {
-      if (editing && !p.password) delete p.password;
-      p.role = "admin";
-    },
-    deleteMessage: r => `کاربر «${r.full_name || r.username}» حذف شود؟`,
-  });
+
+  let activeTab = "staff";
+  let query = "";
+
+  const load = async () => {
+    const [usersData, instData] = await Promise.all([
+      api.list("users"),
+      api.list("instructors").catch(() => []),
+    ]);
+    const allUsers = Array.isArray(usersData) ? usersData : (usersData.items || []);
+    const instructors = Array.isArray(instData) ? instData : (instData.items || []);
+    const assignableKeys = (currentUser && Array.isArray(currentUser.assignable_roles) && currentUser.assignable_roles.length)
+      ? currentUser.assignable_roles
+      : (currentUser && currentUser.access_level === "district1_admin_expert"
+          ? ["district1_admin_expert", "kanon_manager", "expert"]
+          : (currentUser && currentUser.access_level === "kanon_manager" ? ["expert"] : []));
+    const roleOpts = ALL_ROLE_OPTS.filter(o => assignableKeys.includes(o.value));
+
+    const byName = (a, b) => String(a.full_name || a.username || "").localeCompare(String(b.full_name || b.username || ""), "fa");
+    const staffUsers = allUsers
+      .filter(u => ["district1_admin_expert", "kanon_manager", "expert"].includes(u.access_level))
+      .sort((a, b) => (ROLE_ORDER[a.access_level] || 99) - (ROLE_ORDER[b.access_level] || 99) || byName(a, b));
+    const studentUsers = allUsers
+      .filter(u => !["district1_admin_expert", "kanon_manager", "expert"].includes(u.access_level))
+      .sort(byName);
+    const sortedInstructors = [...instructors].sort(byName);
+
+    const matchQ = (row, keys) => {
+      if (!query.trim()) return true;
+      const q = query.trim().toLowerCase();
+      return keys.some(k => String(row[k] ?? "").toLowerCase().includes(q));
+    };
+
+    const canAddStaff = roleOpts.length > 0;
+    const isDistrict1 = currentUser && currentUser.access_level === "district1_admin_expert";
+
+    host.innerHTML =
+      `<div class="card" style="margin-bottom:14px;background:#f8fafc;font-size:13px">` +
+      `<strong>سلسله‌مراتب مدیریت نقش‌ها:</strong> ` +
+      (isDistrict1
+        ? `شما به عنوان <strong>مسئول ناحیه ۱</strong> مجاز به تعریف و مدیریت نقش‌های <strong>مدیر کانون</strong>، <strong>کارشناس کانون</strong> و <strong>مسئول ناحیه ۱</strong> هستید.`
+        : `شما به عنوان <strong>مدیر کانون</strong> صرفاً مجاز به تعریف و مدیریت نقش <strong>کارشناس کانون</strong> هستید؛ تعریف مدیر کانون و مسئول ناحیه بر عهده مسئول ناحیه ۱ است.`) +
+      `</div>` +
+      `<div class="tabs" role="tablist" style="margin-bottom:12px">` +
+      `<button class="tab" role="tab" data-utab="staff" aria-selected="${activeTab === "staff"}">مسئولان و مدیران (${fa(staffUsers.length)})</button>` +
+      `<button class="tab" role="tab" data-utab="instructors" aria-selected="${activeTab === "instructors"}">مربیان کانون (${fa(sortedInstructors.length)})</button>` +
+      `<button class="tab" role="tab" data-utab="students" aria-selected="${activeTab === "students"}">دانش‌آموزان / کاربران سایت (${fa(studentUsers.length)})</button>` +
+      `</div>` +
+      `<div class="toolbar">` +
+      `<input class="search" id="usersSearch" type="search" placeholder="جست‌وجو در نام، نام کاربری، موبایل یا کد ملی…" value="${esc(query)}">` +
+      `<span class="spacer"></span>` +
+      (activeTab === "staff" && canAddStaff
+        ? `<button class="btn btn--primary" id="addStaffBtn" type="button">+ افزودن ${isDistrict1 ? "عضو جدید (مدیر / کارشناس)" : "کارشناس کانون جدید"}</button>`
+        : "") +
+      `</div>` +
+      `<div id="usersTabBody"></div>`;
+
+    const body = $("#usersTabBody", host);
+    const renderBody = () => {
+      if (activeTab === "staff") {
+        const list = staffUsers.filter(r => matchQ(r, ["full_name", "username", "phone", "national_code", "access_level_label"]));
+        body.innerHTML = tableHTML([
+          { label: "نام و مشخصات", cell: r => `<strong>${esc(r.full_name || "—")}</strong>${r.national_code ? `<div class="muted" style="font-size:11px">کد ملی: ${esc(r.national_code)}</div>` : ""}` },
+          { label: "نام کاربری", cell: r => `<span dir="ltr">${esc(r.username)}</span>` },
+          { label: "شماره موبایل (بازیابی رمز)", cell: r => `<span dir="ltr" class="num">${esc(r.phone || "—")}</span>` },
+          {
+            label: "نقش سازمانی",
+            cell: r => `<span class="badge ${r.access_level === "district1_admin_expert" ? "badge--warn" : (r.access_level === "kanon_manager" ? "badge--ok" : "")}">${esc(r.access_level_label || LABELS.access_level[r.access_level] || r.access_level)}</span>`,
+          },
+          { label: "عضویت (شمسی)", cell: r => esc(r.joined_jalali || faDate(r.joined)) },
+          { label: "وضعیت", cell: activeBadge },
+        ], list, r => {
+          const canEditRow = r.can_manage === true || (isDistrict1 && currentUser && r.id !== currentUser.id);
+          if (!canEditRow) {
+            return `<span class="muted" style="font-size:12px">${currentUser && r.id === currentUser.id ? "حساب شما" : "خارج از حیطه"}</span>`;
+          }
+          return `<button class="btn btn--sm" data-uedit="${r.id}" type="button">ویرایش</button> ` +
+            `<button class="btn btn--sm btn--danger" data-udel="${r.id}" type="button">حذف کاربر</button>`;
+        });
+      } else if (activeTab === "instructors") {
+        const list = sortedInstructors.filter(r => matchQ(r, ["full_name", "specialty", "phone", "bio"]));
+        body.innerHTML = tableHTML([
+          { label: "نام مربی", cell: r => `<strong>${esc(r.full_name || "—")}</strong>` },
+          { label: "تخصص", cell: r => esc(r.specialty || "—") },
+          { label: "نوع همکاری", cell: r => `<span class="badge">${esc(LABELS.employment_type[r.employment_type] || "قراردادی")}</span>` },
+          { label: "شماره تماس", cell: r => `<span dir="ltr" class="num">${esc(r.phone || "—")}</span>` },
+          { label: "وضعیت", cell: activeBadge },
+        ], list, r => `<button class="btn btn--sm" data-inst-perf="${r.id}" type="button">عملکرد مربی</button>`);
+      } else {
+        const list = studentUsers.filter(r => matchQ(r, ["full_name", "username", "phone", "national_code"]));
+        body.innerHTML = tableHTML([
+          { label: "نام دانش‌آموز", cell: r => `<strong>${esc(r.full_name || "—")}</strong>${r.national_code ? `<div class="muted" style="font-size:11px">کد ملی: ${esc(r.national_code)}</div>` : ""}` },
+          { label: "نام کاربری", cell: r => `<span dir="ltr">${esc(r.username)}</span>` },
+          { label: "شماره موبایل والدین", cell: r => `<span dir="ltr" class="num">${esc(r.phone || "—")}</span>` },
+          { label: "دسته‌بندی", cell: () => `<span class="badge">دانش‌آموز / کاربر سایت</span>` },
+          { label: "عضویت (شمسی)", cell: r => esc(r.joined_jalali || faDate(r.joined)) },
+          { label: "وضعیت", cell: activeBadge },
+        ], list, r => isDistrict1
+          ? `<button class="btn btn--sm btn--danger" data-udel="${r.id}" type="button">حذف کاربر</button>`
+          : `<span class="muted" style="font-size:12px">—</span>`);
+      }
+    };
+
+    const openStaffDialog = (row = null) => {
+      const editing = !!row;
+      formDialog({
+        title: editing ? `ویرایش کاربر (${row.full_name || row.username})` : "افزودن عضو جدید به پنل مدیریت",
+        submitLabel: editing ? "ذخیره تغییرات" : "ایجاد کاربر",
+        fields: [
+          { name: "full_name", label: "نام و نام خانوادگی", required: true },
+          { name: "national_code", label: "کد ملی", ltr: true },
+          { name: "phone", label: "شماره موبایل (برای بازیابی پیامکی رمز عبور)", type: "tel", ltr: true },
+          { name: "username", label: "نام کاربری", required: true, ltr: true, hint: "حروف انگلیسی، عدد و زیرخط (۳ تا ۲۴ کاراکتر)" },
+          { name: "password", label: editing ? "رمز عبور جدید" : "رمز عبور", type: "password", required: !editing, ltr: true, hint: editing ? "خالی بگذارید تا تغییر نکند." : "حداقل ۸ کاراکتر شامل حرف و عدد" },
+          { name: "access_level", label: "نقش سازمانی", type: "select", required: true, options: roleOpts, full: true },
+          { name: "is_active", label: "حساب فعال", type: "checkbox" },
+        ],
+        values: editing
+          ? {
+              full_name: row.full_name || "",
+              national_code: row.national_code || "",
+              phone: row.phone || "",
+              username: row.username || "",
+              password: "",
+              access_level: roleOpts.some(o => o.value === row.access_level) ? row.access_level : (roleOpts[0]?.value || "expert"),
+              is_active: row.is_active !== false,
+            }
+          : { access_level: roleOpts[0]?.value || "expert", is_active: true },
+        onSubmit: async d => {
+          const payload = { ...d, role: "admin" };
+          if (editing && !payload.password) delete payload.password;
+          if (editing) {
+            await api.update("users", row.id, payload);
+            toast("اطلاعات و نقش کاربر با موفقیت به‌روزرسانی شد.");
+          } else {
+            await api.create("users", payload);
+            toast("کاربر جدید با موفقیت تعریف شد.");
+          }
+          await load();
+        },
+      });
+    };
+
+    renderBody();
+
+    host.querySelectorAll("[data-utab]").forEach(btn => {
+      btn.onclick = () => {
+        activeTab = btn.dataset.utab;
+        load().catch(err => toast(err.message, true));
+      };
+    });
+    $("#usersSearch", host).oninput = e => {
+      query = e.target.value;
+      renderBody();
+    };
+    const addBtn = $("#addStaffBtn", host);
+    if (addBtn) addBtn.onclick = () => openStaffDialog(null);
+
+    body.onclick = async e => {
+      const editBtn = e.target.closest("[data-uedit]");
+      if (editBtn) {
+        const row = staffUsers.find(x => x.id === Number(editBtn.dataset.uedit));
+        if (row) openStaffDialog(row);
+        return;
+      }
+      const delBtn = e.target.closest("[data-udel]");
+      if (delBtn) {
+        const uid = Number(delBtn.dataset.udel);
+        const row = allUsers.find(x => x.id === uid);
+        if (row && await confirmBox(`آیا از حذف کامل کاربر «${row.full_name || row.username}» مطمئن هستید؟ (در صورت داشتن سوابق، حساب او غیرفعال می‌شود)`, "حذف کاربر")) {
+          try {
+            const res = await api.remove("users", row.id, { hard: "1" });
+            toast(res && res.message ? res.message : "کاربر با موفقیت حذف شد.");
+            await load();
+          } catch (err) { toast(err.message, true); }
+        }
+        return;
+      }
+      const perfBtn = e.target.closest("[data-inst-perf]");
+      if (perfBtn) {
+        const inst = sortedInstructors.find(x => x.id === Number(perfBtn.dataset.instPerf));
+        if (inst && typeof openInstructorPerformanceModal === "function") {
+          openInstructorPerformanceModal(inst);
+        }
+      }
+    };
+  };
+  await load();
 }
 
 /* — instructors (نوع استخدام: رسمی آموزش و پرورش / قراردادی + بارگذاری اختیاری قرارداد مربی برای مدیر کانون) — */
@@ -1078,49 +1032,13 @@ function viewInstructors(host) {
     searchKeys: ["full_name", "specialty", "phone", "employment_type_label"],
     columns: cols,
     fields: [
-      { name: "full_name", label: "نام و نام خانوادگی", required: true, persianOnly:true, 
-        validate: v => !v ? "عنوان نام و نام خانوادگی را وارد کنید." : /[A-Za-z0-9۰-۹٠-٩]/.test(v)? "عنوان نام و نام خانوادگی فقط باید با حروف فارسی نوشته شود.": "" },
-      {
-        name: "employment_type", label: "نوع همکاری / استخدام", type: "select", required: true, options: [
-          { value: "official_moe", label: "مربی رسمی آموزش و پرورش" },
-          { value: "contractual", label: "مربی قراردادی" },
-        ]
-      },
-      {
-        name: "specialty",
-        label: "تخصص",
-        required: true,
-        validate: value => {
-          if (!String(value || "").trim()) {
-            return "وارد کردن تخصص مربی الزامی است.";
-          }
-
-          return "";
-        },
-      },
-
-      {
-        name: "phone",
-        label: "تلفن",
-        type: "tel",
-        required: true,
-        ltr: true,
-        maxlength: 11,
-        hint: "شماره تلفن باید با 09 شروع شده و دقیقاً 11 رقم باشد.",
-        validate: value => {
-          const phone = toEnDigits(String(value || "").trim());
-
-          if (!phone) {
-            return "وارد کردن شماره تلفن الزامی است.";
-          }
-
-          if (!/^09\d{9}$/.test(phone)) {
-            return "شماره تلفن باید با 09 شروع شده و دقیقاً 11 رقم باشد.";
-          }
-
-          return "";
-        },
-      },
+      { name: "full_name", label: "نام و نام خانوادگی", required: true },
+      { name: "employment_type", label: "نوع همکاری / استخدام", type: "select", required: true, options: [
+        { value: "official_moe", label: "مربی رسمی آموزش و پرورش" },
+        { value: "contractual", label: "مربی قراردادی" },
+      ] },
+      { name: "specialty", label: "تخصص" },
+      { name: "phone", label: "تلفن", type: "tel", ltr: true },
       { name: "is_active", label: "فعال", type: "checkbox" },
       { name: "bio", label: "توضیحات / مدرک", type: "textarea", full: true },
     ],
@@ -1155,22 +1073,13 @@ async function viewAccommodations(host) {
           { label: "وضعیت", cell: activeBadge },
         ],
         fields: [
-          { name: "name", label: "نام اقامتگاه", required: true, full: true, maxlength: 120,
-            validate: v => !v ? "نام اقامتگاه را وارد کنید." : /[A-Za-z0-9۰-۹٠-٩]/.test(v) ? "نام اقامتگاه فقط باید با حروف فارسی نوشته شود." : "" },
-          { name: "address", label: "آدرس", full: true, maxlength: 255,
-            validate: v => /[A-Za-z]/.test(v) ? "آدرس باید با حروف فارسی نوشته شود." : "" },
+          { name: "name", label: "نام اقامتگاه", required: true, full: true },
+          { name: "address", label: "آدرس", full: true },
           { name: "gender", label: "مخصوص", type: "select", required: true, options: [{ value: "male", label: "پسران" }, { value: "female", label: "دختران" }, { value: "mixed", label: "مختلط / خانواده" }] },
-          { name: "capacity", label: "ظرفیت کل (نفر)", type: "text", required: true, ltr: true, maxlength: 6,
-            validate: v => {
-              if (v === "") return "ظرفیت را وارد کنید.";
-              if (/[^0-9۰-۹٠-٩]/.test(v)) return "ظرفیت فقط باید با عدد نوشته شود.";
-              const n = Number(toEnDigits(v));
-              return n < 1 ? "ظرفیت باید حداقل ۱ باشد." : "";
-            } },
+          { name: "capacity", label: "ظرفیت کل (نفر)", type: "number", required: true, min: 1 },
           { name: "is_active", label: "فعال", type: "checkbox" },
         ],
         defaults: { gender: "mixed", capacity: 20, is_active: true },
-        prepare: p => { p.capacity = Number(toEnDigits(p.capacity)); },
         deleteMessage: r => `اقامتگاه «${r.name}» حذف شود؟`,
       });
     } else {
@@ -1210,50 +1119,16 @@ async function viewAccommodations(host) {
             f.push({ name: "user", label: "حساب کاربری مرتبط (اختیاری)", type: "select", options: users.filter(u => u.role !== "admin").map(u => ({ value: u.id, label: u.full_name || u.username })) });
           }
           f.push(
-            { name: "full_name", label: "نام و نام خانوادگی متقاضی / سرپرست", required: true, maxlength: 120,
-              validate: v => !v ? "نام و نام خانوادگی را وارد کنید." : /[A-Za-z0-9۰-۹٠-٩]/.test(v) ? "نام فقط باید با حروف فارسی نوشته شود." : "" },
-            { name: "national_code", label: "کد ملی", required: true, ltr: true, maxlength: 10,
-              validate: v => {
-                if (!v) return "کد ملی را وارد کنید.";
-                const e = toEnDigits(v);
-                if (/\D/.test(e)) return "کد ملی فقط باید با عدد نوشته شود.";
-                return e.length !== 10 ? "کد ملی باید ۱۰ رقم باشد." : "";
-              } },
-            { name: "phone", label: "شماره تماس", required: true, ltr: true, maxlength: 11,
-              validate: v => {
-                if (!v) return "شماره تماس را وارد کنید.";
-                const e = toEnDigits(v);
-                if (/\D/.test(e)) return "شماره تماس فقط باید با عدد نوشته شود.";
-                if (e.length >= 2 && !e.startsWith("09")) return "شماره موبایل باید با 09 شروع شود.";
-                return e.length !== 11 ? "شماره موبایل باید ۱۱ رقم باشد." : "";
-              } },
+            { name: "full_name", label: "نام و نام خانوادگی متقاضی / سرپرست", required: true },
+            { name: "national_code", label: "کد ملی", required: true, ltr: true },
+            { name: "phone", label: "شماره تماس", required: true, ltr: true },
             { name: "gender", label: "بخش / جنسیت", type: "select", required: true, options: [{ value: "male", label: "پسران / آقایان" }, { value: "female", label: "دختران / بانوان" }, { value: "family", label: "خانواده / مختلط" }] },
             { name: "room_type", label: "نوع اسکان", type: "select", required: true, options: Object.entries(LABELS.room_type).map(([value, label]) => ({ value, label })) },
-            { name: "guests_count", label: "تعداد نفرات", type: "text", required: true, ltr: true,
-              validate: v => {
-                if (!v) return "تعداد نفرات را وارد کنید.";
-                const e = toEnDigits(v);
-                if (/\D/.test(e)) return "تعداد نفرات فقط باید با عدد نوشته شود.";
-                return Number(e) < 1 ? "تعداد نفرات باید حداقل ۱ باشد." : "";
-              } },
-            { name: "organization", label: "نام مدرسه / شهر / واحد اعزام‌کننده", maxlength: 160,
-              validate: v => /[A-Za-z0-9۰-۹٠-٩]/.test(v) ? "نام مدرسه یا شهر فقط باید با حروف فارسی نوشته شود (عدد و حروف انگلیسی مجاز نیست)." : "" },
-            { name: "purpose", label: "علت اقامت / عنوان اردو یا برنامه", maxlength: 160,
-              validate: v => /[A-Za-z0-9۰-۹٠-٩]/.test(v) ? "علت اقامت فقط باید با حروف فارسی نوشته شود (عدد و حروف انگلیسی مجاز نیست)." : "" },
-            { name: "check_in", label: "تاریخ ورود (شمسی)", type: "date", required: true,
-              validate: v => {
-                if (!v) return "تاریخ ورود را وارد کنید.";
-                return /^\d{4}\/\d{2}\/\d{2}$/.test(toEnDigits(v)) ? "" : "تاریخ ورود را مثل ۱۴۰۵/۰۹/۲۵ وارد کنید.";
-              } },
-            { name: "check_out", label: "تاریخ خروج (شمسی)", type: "date", required: true,
-              validate: (v, form) => {
-                if (!v) return "تاریخ خروج را وارد کنید.";
-                const out = toEnDigits(v);
-                if (!/^\d{4}\/\d{2}\/\d{2}$/.test(out)) return "تاریخ خروج را مثل ۱۴۰۵/۰۹/۲۶ وارد کنید.";
-                const inEl = form && form.elements.check_in;
-                const inVal = inEl ? toEnDigits(inEl.value) : "";
-                return /^\d{4}\/\d{2}\/\d{2}$/.test(inVal) && out <= inVal ? "تاریخ خروج باید بعد از تاریخ ورود باشد." : "";
-              } },
+            { name: "guests_count", label: "تعداد نفرات", type: "number", required: true, min: 1 },
+            { name: "organization", label: "نام مدرسه / شهر / واحد اعزام‌کننده" },
+            { name: "purpose", label: "علت اقامت / عنوان اردو یا برنامه" },
+            { name: "check_in", label: "تاریخ ورود (شمسی)", type: "date", required: true },
+            { name: "check_out", label: "تاریخ خروج (شمسی)", type: "date", required: true },
             { name: "arrival_time", label: "ساعت تقریبی ورود", type: "time" },
           );
           if (canFin) {
@@ -1269,11 +1144,6 @@ async function viewAccommodations(host) {
           return f;
         },
         defaults: { check_in: todayISO(), guests_count: 1, gender: "male", room_type: "dorm", status: "pending", commitment_accepted: true, needs_catering: false, base_amount: 0, discount_amount: 0 },
-        prepare: p => {
-          p.national_code = toEnDigits(p.national_code);
-          p.phone = toEnDigits(p.phone);
-          p.guests_count = Number(toEnDigits(p.guests_count) || 1);
-        },
         deleteMessage: r => `درخواست اقامت «${r.full_name || r.user_name}» حذف شود؟ (سابقه در گزارش‌ها باقی می‌ماند)`,
         extraActions: () => hasPerm("final_approve")
           ? `<button class="btn btn--sm btn--primary" data-act="approve_contract" type="button">تأیید نهایی و صدور قرارداد</button> `
@@ -1323,14 +1193,12 @@ async function viewContracts(host) {
         ],
         fields: [
           { name: "title", label: "عنوان قالب قرارداد", required: true, full: true },
-          {
-            name: "target_type", label: "مربوط به بخش", type: "select", required: true, options: [
-              { value: "hall", label: "رزرو سالن (اجتماعات / کنفرانس / ورزشی)" },
-              { value: "stay", label: "رزرو خوابگاه و اقامتگاه" },
-              { value: "course", label: "دوره‌های آموزشی / ورزشی" },
-              { value: "general", label: "عمومی (همه بخش‌ها)" },
-            ]
-          },
+          { name: "target_type", label: "مربوط به بخش", type: "select", required: true, options: [
+            { value: "hall", label: "رزرو سالن (اجتماعات / کنفرانس / ورزشی)" },
+            { value: "stay", label: "رزرو خوابگاه و اقامتگاه" },
+            { value: "course", label: "دوره‌های آموزشی / ورزشی" },
+            { value: "general", label: "عمومی (همه بخش‌ها)" },
+          ] },
           { name: "is_active", label: "قالب فعال است", type: "checkbox" },
           { name: "body", label: "متن کامل قرارداد (نوشته مدیر)", type: "textarea", required: true, full: true, rows: 10 },
         ],
@@ -1367,11 +1235,12 @@ async function viewDiscounts(host) {
     const data = await api.listDiscounts(statusFilter ? { status: statusFilter } : {});
     const items = data.items || [];
     const canApprove = !!data.can_approve;
+    const isHigher = hasPerm("discounts_approve_higher");
 
     host.innerHTML =
       `<div class="card" style="margin-bottom:14px;background:#fffbeb;border-color:#fcd34d;font-size:13px">` +
-      `<strong>گوشزد قانونی سقف تخفیف:</strong> سقف مجاز تأیید مستقیم تخفیف توسط <strong>مدیر کانون</strong> حداکثر <strong>۲۰٪</strong> است. ` +
-      `درخواست‌های بیش از ۲۰٪ صرفاً توسط نقش <strong>کارشناس اداری ناحیه ۱ (مسئول بالاتر)</strong> قابل تأیید هستند و ثبت شماره نامه توسط مدیر کانون به‌تنهایی مجوز تأیید بالای ۲۰٪ محسوب نمی‌شود.` +
+      `<strong>قانون سقف تخفیف:</strong> <strong>مدیر کانون</strong> می‌تواند درخواست تخفیف ثبت کرده و تا سقف <strong>۲۰٪</strong> را به‌صورت مستقیم تأیید و اعمال کند. ` +
+      `تخفیف‌های <strong>بیش از ۲۰٪</strong> منحصراً توسط نقش <strong>مسئول ناحیه ۱ (کارشناس اداری ناحیه ۱)</strong> قابل تأیید هستند و تمامی تخفیف‌های مصوب به‌صورت خودکار در گزارشات مالی محاسبه می‌شوند.` +
       `</div>` +
       `<div class="toolbar">` +
       `<label>فیلتر وضعیت<select id="discFilter">` +
@@ -1380,7 +1249,8 @@ async function viewDiscounts(host) {
       `</select></label>` +
       `<span class="muted">${fa(items.length)} درخواست</span>` +
       `<span class="spacer"></span>` +
-      `<span class="badge ${canApprove ? "badge--ok" : "badge--warn"}">${hasPerm("discounts_approve_higher") ? "کارشناس اداری ناحیه ۱ (مسئول بالاتر — تأیید مستقیم تخفیف‌های بالای ۲۰٪)" : (canApprove ? "مدیر کانون (مجاز تا سقف ۲۰٪ — بالای ۲۰٪ فقط با تأیید کارشناس اداری ناحیه ۱)" : "کارشناس کانون (مشاهده و ارجاع به مدیر / مسئول بالاتر)")}</span>` +
+      `<button class="btn btn--primary" id="newDiscountBtn" type="button">+ ثبت درخواست تخفیف جدید</button>` +
+      `<span class="badge ${canApprove ? "badge--ok" : "badge--warn"}">${isHigher ? "مسئول ناحیه ۱ (تأیید مستقیم تخفیف‌ها شامل بالای ۲۰٪)" : (canApprove ? "مدیر کانون (ثبت و تأیید مستقیم تا ۲۰٪)" : "کارشناس کانون (ثبت و ارجاع)")}</span>` +
       `</div>` +
       tableHTML([
         { label: "متقاضی", cell: r => `<strong>${esc(r.applicant_name)}</strong><div class="muted num" dir="ltr" style="font-size:12px">${esc(r.applicant_phone)}</div>` },
@@ -1388,7 +1258,7 @@ async function viewDiscounts(host) {
           label: "مورد رزرو / دلیل",
           cell: r => `<strong>${esc(r.target_title || LABELS.target_type[r.target_type])}</strong>` +
             `<div class="muted" style="font-size:12px">${esc(r.reason || "—")}</div>` +
-            (r.exceeds_manager_cap ? `<div style="margin-top:4px"><span class="badge badge--bad">بیش از سقف ۲۰٪ — نیازمند ارجاع به مسئول بالاتر</span></div>` : ""),
+            (r.exceeds_manager_cap ? `<div style="margin-top:4px"><span class="badge badge--bad">بیش از سقف ۲۰٪ — نیازمند تأیید مسئول ناحیه ۱</span></div>` : ""),
         },
         { label: "مبلغ پایه / درخواست", cell: r => `${r.base_amount ? toman(r.base_amount) : "—"}<div class="muted" style="font-size:11px">${r.requested_percent ? `${fa(r.requested_percent)}٪` : ""}${r.requested_amount ? ` (${toman(r.requested_amount)})` : ""}</div>` },
         {
@@ -1401,8 +1271,8 @@ async function viewDiscounts(host) {
           label: "نتیجه نهایی",
           cell: r => r.status === "approved"
             ? `<strong style="color:#15803d">${toman(r.approved_amount)}</strong>${r.approved_percent ? ` (${fa(r.approved_percent)}٪)` : ""}` +
-            (r.higher_authority_ref ? `<div class="muted" style="font-size:11px">شماره مجوز بالاتر: ${esc(r.higher_authority_ref)}</div>` : "") +
-            `<div class="muted" style="font-size:11px">ثبت‌کننده: ${esc(r.reviewed_by_name)}</div>`
+              (r.higher_authority_ref ? `<div class="muted" style="font-size:11px">مرجع تأیید: ${esc(r.higher_authority_ref)}</div>` : "") +
+              `<div class="muted" style="font-size:11px">ثبت‌کننده: ${esc(r.reviewed_by_name)}</div>`
             : r.status === "rejected"
               ? `<span class="muted">رد توسط ${esc(r.reviewed_by_name)}</span>`
               : "<span class='muted'>در انتظار تصمیم</span>",
@@ -1410,7 +1280,7 @@ async function viewDiscounts(host) {
       ], items, r => {
         const btns = [];
         if (hasPerm("discounts_refer") && r.status === "pending_review") {
-          btns.push(`<button class="btn btn--sm" data-refer="${r.id}" type="button">ارجاع به مسئول بالاتر</button>`);
+          btns.push(`<button class="btn btn--sm" data-refer="${r.id}" type="button">ارجاع به مسئول ناحیه ۱</button>`);
         }
         if (canApprove && (r.status === "pending_review" || r.status === "referred_to_higher")) {
           btns.push(`<button class="btn btn--sm btn--primary" data-decide="${r.id}" type="button">بررسی و اعمال تخفیف</button>`);
@@ -1420,19 +1290,56 @@ async function viewDiscounts(host) {
 
     $("#discFilter", host).onchange = e => { statusFilter = e.target.value; load().catch(err => toast(err.message, true)); };
 
+    const newDiscBtn = $("#newDiscountBtn", host);
+    if (newDiscBtn) {
+      newDiscBtn.onclick = () => {
+        formDialog({
+          title: "ثبت درخواست تخفیف جدید",
+          submitLabel: "ثبت درخواست تخفیف",
+          fields: [
+            { name: "target_type", label: "موضوع تخفیف", type: "select", required: true, options: [{ value: "course", label: "دوره آموزشی / ورزشی" }, { value: "hall", label: "رزرو سالن" }, { value: "stay", label: "رزرو خوابگاه" }] },
+            { name: "applicant_name", label: "نام متقاضی / دانش‌آموز", required: true },
+            { name: "applicant_phone", label: "شماره تماس", type: "tel", ltr: true },
+            { name: "base_amount", label: "مبلغ پایه (تومان)", type: "number", required: true, min: 1 },
+            { name: "requested_percent", label: "درصد تخفیف درخواستی (۰ تا ۱۰۰)", type: "number", min: 0, max: 100 },
+            { name: "requested_amount", label: "یا مبلغ تخفیف (تومان)", type: "number", min: 0 },
+            { name: "reason", label: "دلیل / توضیحات درخواست تخفیف", type: "textarea", full: true, rows: 2 },
+          ],
+          values: { target_type: "course", base_amount: 0, requested_percent: 10, requested_amount: 0 },
+          onSubmit: async d => {
+            const base = Number(d.base_amount || 0);
+            const pct = Number(d.requested_percent || 0);
+            let amt = Number(d.requested_amount || 0);
+            if (amt <= 0 && pct > 0 && base > 0) amt = Math.round(base * pct / 100);
+            await api.createDiscount({
+              target_type: d.target_type,
+              applicant_name: d.applicant_name,
+              applicant_phone: d.applicant_phone || "",
+              base_amount: base,
+              requested_percent: pct,
+              requested_amount: amt,
+              reason: d.reason || "",
+            });
+            toast("درخواست تخفیف ثبت شد؛ اکنون می‌توانید آن را بررسی و اعمال کنید.");
+            await load();
+          },
+        });
+      };
+    }
+
     host.onclick = e => {
       const refBtn = e.target.closest("[data-refer]");
       if (refBtn) {
         const id = Number(refBtn.dataset.refer);
         formDialog({
-          title: "ارجاع درخواست تخفیف به مسئولان بالاتر",
+          title: "ارجاع درخواست تخفیف به مسئول ناحیه ۱",
           submitLabel: "ثبت ارجاع",
           fields: [
-            { name: "referral_note", label: "توضیحات ارجاع برای مسئولان بالاتر", type: "textarea", required: true, full: true },
+            { name: "referral_note", label: "توضیحات ارجاع برای مسئول ناحیه ۱", type: "textarea", required: true, full: true },
           ],
           onSubmit: async data => {
             await api.referDiscount(id, data);
-            toast("درخواست تخفیف به مسئولان بالاتر ارجاع داده شد.");
+            toast("درخواست تخفیف به مسئول ناحیه ۱ ارجاع داده شد.");
             await load();
           },
         });
@@ -1442,38 +1349,78 @@ async function viewDiscounts(host) {
       if (decBtn) {
         const id = Number(decBtn.dataset.decide);
         const row = items.find(x => x.id === id);
+        const initBase = Number(row.base_amount || 0);
+        const initPct = Number(row.requested_percent || 0);
+        const initAmt = initPct > 0 && initBase > 0 ? Math.round(initBase * initPct / 100) : Number(row.requested_amount || 0);
+        const fields = [
+          { name: "decision", label: "نتیجه بررسی", type: "select", required: true, options: [{ value: "approve", label: "تأیید و اعمال تخفیف" }, { value: "reject", label: "رد درخواست تخفیف" }] },
+          { name: "base_amount", label: "مبلغ پایه (تومان)", type: "number", required: true, min: 1 },
+          { name: "approved_percent", label: isHigher ? "درصد تخفیف (۰ تا ۱۰۰٪)" : "درصد تخفیف (حداکثر ۲۰٪ برای مدیر کانون)", type: "number", min: 0, max: isHigher ? 100 : 20 },
+          { name: "approved_amount", label: "مبلغ تخفیف (تومان — محاسبه خودکار از درصد)", type: "number", min: 0 },
+          { name: "review_note", label: "توضیحات", type: "textarea", full: true, rows: 2 },
+        ];
+        if (isHigher) {
+          fields.splice(4, 0, { name: "higher_authority_ref", label: "شماره نامه / شناسه تأیید مسئول ناحیه ۱ (اختیاری)", full: true });
+        }
         formDialog({
           title: `تصمیم‌گیری تخفیف (${row.applicant_name})`,
           submitLabel: "ثبت تصمیم",
-          headerHtml: `<div id="capWarnBox" class="card" style="margin-bottom:12px;background:#fef2f2;border-color:#fca5a5;font-size:12.5px"><strong>گوشزد سقف مجاز:</strong> مدیر کانون تا حداکثر <strong>۲۰٪</strong> مجاز به اعمال مستقیم است. برای تخفیف بیش از ۲۰٪، ابتدا درخواست را به مسئولان بالاتر ارجاع داده و شماره نامه/مجوز مسئول بالاتر را در فیلد زیر ثبت کنید.</div>`,
-          fields: [
-            { name: "decision", label: "نتیجه بررسی", type: "select", required: true, options: [{ value: "approve", label: "تأیید و اعمال تخفیف" }, { value: "reject", label: "رد درخواست تخفیف" }] },
-            { name: "base_amount", label: "مبلغ پایه (تومان)", type: "number", min: 0 },
-            { name: "approved_percent", label: "درصد تخفیف (حداکثر ۲۰٪ بدون مجوز بالاتر)", type: "number", min: 0 },
-            { name: "approved_amount", label: "یا مبلغ تخفیف (تومان)", type: "number", min: 0 },
-            { name: "higher_authority_ref", label: "شماره نامه / مجوز مسئول بالاتر (فقط برای تخفیف بالای ۲۰٪)", full: true, hint: "برای تخفیف تا ۲۰٪ خالی بگذارید؛ برای بیش از ۲۰٪ الزامی است." },
-            { name: "review_note", label: "توضیحات", type: "textarea", full: true, rows: 2 },
-          ],
+          headerHtml: `<div id="capWarnBox" class="card" style="margin-bottom:12px;background:${isHigher ? "#ecfdf5" : "#fef2f2"};border-color:${isHigher ? "#86efac" : "#fca5a5"};font-size:12.5px">` +
+            (isHigher
+              ? `<strong>صلاحیت مسئول ناحیه ۱:</strong> شما مجاز به تأیید مستقیم هر درصد تخفیف (از جمله بیش از ۲۰٪) هستید.`
+              : `<strong>سقف مجاز مدیر کانون:</strong> تا حداکثر <strong>۲۰٪</strong> مجاز به تأیید مستقیم هستید. برای تخفیف بیش از ۲۰٪، از دکمه «ارجاع به مسئول ناحیه ۱» استفاده کنید.`) +
+            `</div>`,
+          fields,
           values: {
             decision: "approve",
-            base_amount: row.base_amount || 0,
-            approved_percent: row.requested_percent || 0,
-            approved_amount: row.requested_amount || 0,
+            base_amount: initBase,
+            approved_percent: !isHigher && initPct > 20 ? 20 : initPct,
+            approved_amount: !isHigher && initPct > 20 && initBase > 0 ? Math.round(initBase * 20 / 100) : initAmt,
             higher_authority_ref: row.higher_authority_ref || "",
           },
           onSubmit: async data => {
-            await api.decideDiscount(id, {
+            const base = Number(data.base_amount || 0);
+            const pct = Number(data.approved_percent || 0);
+            const amt = Number(data.approved_amount || 0);
+            const payload = {
               decision: data.decision,
-              base_amount: Number(data.base_amount || 0),
-              approved_percent: Number(data.approved_percent || 0),
-              approved_amount: Number(data.approved_amount || 0),
-              higher_authority_ref: data.higher_authority_ref || "",
+              base_amount: base,
               review_note: data.review_note || "",
-            });
-            toast("نتیجه بررسی تخفیف با موفقیت ثبت شد.");
+            };
+            if (isHigher && data.higher_authority_ref) payload.higher_authority_ref = data.higher_authority_ref;
+            if (data.decision === "approve") {
+              if (pct > 0) {
+                payload.approved_percent = pct;
+                payload.approved_amount = base > 0 ? Math.round(base * pct / 100) : amt;
+              } else {
+                payload.approved_amount = amt;
+              }
+            }
+            await api.decideDiscount(id, payload);
+            toast("نتیجه بررسی تخفیف با موفقیت ثبت و در گزارشات مالی اعمال شد.");
             await load();
           },
         });
+        // همگام‌سازی خودکار مبلغ پایه، درصد و مبلغ تخفیف هنگام تایپ برای جلوگیری از خطای تناقض
+        const fEl = dlg.querySelector("form");
+        if (fEl) {
+          const bIn = fEl.querySelector('[name="base_amount"]');
+          const pIn = fEl.querySelector('[name="approved_percent"]');
+          const aIn = fEl.querySelector('[name="approved_amount"]');
+          const syncFromPct = () => {
+            const b = Number(bIn?.value || 0);
+            const p = Number(pIn?.value || 0);
+            if (b > 0 && p >= 0 && aIn) aIn.value = String(Math.round(b * p / 100));
+          };
+          const syncFromAmt = () => {
+            const b = Number(bIn?.value || 0);
+            const a = Number(aIn?.value || 0);
+            if (b > 0 && a >= 0 && pIn) pIn.value = String(Math.min(100, Math.round(a * 100 / b)));
+          };
+          if (bIn) bIn.addEventListener("input", syncFromPct);
+          if (pIn) pIn.addEventListener("input", syncFromPct);
+          if (aIn) aIn.addEventListener("input", syncFromAmt);
+        }
       }
     };
   };
@@ -1500,7 +1447,7 @@ async function viewPayments(host) {
         `<div class="toolbar"><span class="muted">${fa(items.length)} تراکنش مالی</span><span class="spacer"></span>` +
         (canWriteFin
           ? `<button class="btn" id="newPosBtn" type="button">+ ثبت پرداخت دستگاه پوز محلی (POS)</button> ` +
-          `<button class="btn btn--primary" id="newTxBtn" type="button">+ ثبت تراکنش / قسط‌بندی جدید</button>`
+            `<button class="btn btn--primary" id="newTxBtn" type="button">+ ثبت تراکنش / قسط‌بندی جدید</button>`
           : `<span class="badge badge--warn">دسترسی نظارتی (فقط خواندنی)</span>`) +
         `</div>` +
         tableHTML([
@@ -1515,9 +1462,9 @@ async function viewPayments(host) {
           return (r.remaining_amount > 0 && r.installments_count === 0
             ? `<button class="btn btn--sm" data-split="${r.id}" type="button">قسط‌بندی</button> `
             : "") +
-            (r.status !== "paid"
-              ? `<button class="btn btn--sm btn--primary" data-mark-paid="${r.id}" type="button">تسویه کامل</button>`
-              : `<span class="muted" style="font-size:12px">تسویه شده</span>`);
+          (r.status !== "paid"
+            ? `<button class="btn btn--sm btn--primary" data-mark-paid="${r.id}" type="button">تسویه کامل</button>`
+            : `<span class="muted" style="font-size:12px">تسویه شده</span>`);
         });
 
       if ($("#newPosBtn", tabHost)) $("#newPosBtn", tabHost).onclick = () => openPosPaymentDialog(() => show("tx"));
@@ -1864,11 +1811,11 @@ async function viewOverview(host) {
 
   const expertNotice = finSum
     ? `<section class="card" style="margin-bottom:14px"><h2>خلاصه وضعیت مالی (فقط در حد اطلاع کارشناس)</h2>` +
-    `<div class="grid kpis" style="margin-top:8px">` +
-    kpi("رزرو سالن تسویه‌شده", fa(finSum.paid_bookings), `${fa(finSum.unpaid_bookings)} مورد در انتظار پرداخت`) +
-    kpi("رزرو خوابگاه تسویه‌شده", fa(finSum.paid_stays), `${fa(finSum.unpaid_stays)} مورد در انتظار پرداخت`) +
-    kpi("تخفیف‌های در انتظار بررسی", fa(finSum.pending_discounts), "تصمیم‌گیری توسط مدیر کانون / مسئولان بالاتر") +
-    `</div></section>`
+      `<div class="grid kpis" style="margin-top:8px">` +
+      kpi("رزرو سالن تسویه‌شده", fa(finSum.paid_bookings), `${fa(finSum.unpaid_bookings)} مورد در انتظار پرداخت`) +
+      kpi("رزرو خوابگاه تسویه‌شده", fa(finSum.paid_stays), `${fa(finSum.unpaid_stays)} مورد در انتظار پرداخت`) +
+      kpi("تخفیف‌های در انتظار بررسی", fa(finSum.pending_discounts), "تصمیم‌گیری توسط مدیر کانون / مسئولان بالاتر") +
+      `</div></section>`
     : "";
 
   host.innerHTML =
@@ -1896,7 +1843,7 @@ function printOperationalReport(r, canFin) {
   <style>body{font-family:Tahoma,Vazirmatn,sans-serif;padding:24px;color:#0f172a;line-height:1.75}h1,h2{margin:16px 0 8px;color:#101b35}table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:12.5px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:right}th{background:#f1f5f9}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.box{border:1px solid #cbd5e1;border-radius:8px;padding:10px}.lbl{font-size:11.5px;color:#475569}.val{font-size:16px;font-weight:700}@media print{button{display:none}}</style>
   </head><body>
   <button onclick="window.print()" style="padding:8px 16px;margin-bottom:14px;cursor:pointer">چاپ / ذخیره به صورت PDF</button>
-  <h1>گزارش جامع عملکردی کانون فرهنگی و تربیتی مهدیه</h1>
+  <h1>گزارش جامع عملکردی کانون دانش‌آموزی</h1>
   <div>بازه گزارش: <strong>${esc(f.label || "همه زمان‌ها")}</strong> | تاریخ تهیه: <strong>${esc(faDate(todayISO()))}</strong></div>
   <div class="grid">
     <div class="box"><div class="lbl">کل دوره‌ها (شامل آرشیو)</div><div class="val">${fa(t.courses_all || 0)}</div></div>
@@ -2080,7 +2027,7 @@ function printFinancialStatement(r) {
   <style>body{font-family:Tahoma,Vazirmatn,sans-serif;padding:24px;color:#0f172a;line-height:1.8}h1,h2{margin:0 0 10px;color:#101b35}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:right}th{background:#f1f5f9}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.box{border:1px solid #cbd5e1;border-radius:8px;padding:10px}.lbl{font-size:12px;color:#475569}.val{font-size:16px;font-weight:700}@media print{button{display:none}}</style>
   </head><body>
   <button onclick="window.print()" style="padding:8px 16px;margin-bottom:14px;cursor:pointer">چاپ / ذخیره به صورت PDF</button>
-  <h1>گزارش جامع مالی کانون فرهنگی و تربیتی مهدیه</h1>
+  <h1>گزارش جامع مالی کانون دانش‌آموزی</h1>
   <div>بازه گزارش: <strong>${esc(f.label || "همه زمان‌ها")}</strong> | تاریخ تهیه گزارش: <strong>${esc(faDate(todayISO()))}</strong></div>
   <div class="grid">
     <div class="box"><div class="lbl">ورودی درگاه پرداخت آنلاین (سامانه)</div><div class="val">${toman(s.gateway_collected || 0)}</div></div>
@@ -2179,6 +2126,15 @@ async function viewFinancialReports(host) {
         { label: "وضعیت", cell: i => statusBadge(i.status, LABELS.installment_status) },
       ], (r.installments || []).slice(0, 20)) +
       `</section>` +
+      `<section class="card" style="margin-bottom:14px"><h2>فهرست تخفیف‌های مصوب در بازه (${fa((r.approved_discounts || []).length)} مورد)</h2>` +
+      tableHTML([
+        { label: "متقاضی", cell: d => `<strong>${esc(d.applicant_name || "—")}</strong>` },
+        { label: "موضوع", cell: d => esc(d.target_title || LABELS.target_type[d.target_type] || "—") },
+        { label: "مبلغ پایه", cell: d => toman(d.base_amount || 0) },
+        { label: "تخفیف مصوب", cell: d => `<strong style="color:#b45309">${toman(d.approved_amount || 0)}</strong> (${fa(d.approved_percent || 0)}٪)` },
+        { label: "تأییدکننده", cell: d => esc(d.reviewed_by_name || "—") },
+      ], r.approved_discounts || []) +
+      `</section>` +
       `<section class="card"><h2>ریز درآمدها و تراکنش‌ها (درگاه آنلاین، پوز محلی و اقساط)</h2>` +
       tableHTML([
         { label: "کد پیگیری", cell: x => `<span dir="ltr" class="num">${esc(x.tracking_code)}</span>` },
@@ -2264,7 +2220,7 @@ function openPasswordResetModal() {
     const btn = e.target.querySelector('[type="submit"]');
     btn.disabled = true;
     try {
-      await api.me().catch(() => { });
+      await api.me().catch(() => {});
       const res = await api.requestPasswordReset(fd.username.trim(), fd.phone.trim());
       savedUser = fd.username.trim();
       msg.style.color = "#15803d";
@@ -2334,7 +2290,7 @@ async function route() {
     else a.removeAttribute("aria-current");
   });
   $("#pageTitle").textContent = v.title;
-  document.title = v.title + " | پنل مدیریت کانون فرهنگی و تربیتی";
+  document.title = v.title + " | پنل مدیریت کانون دانش‌آموزی";
   setMenu(false);
   view.innerHTML = `<div class="card muted">در حال بارگذاری…</div>`;
   const host = document.createElement("div");
@@ -2395,7 +2351,7 @@ $("#gateForm").addEventListener("submit", async e => {
 const forgotBtn = $("#forgotPassBtn");
 if (forgotBtn) forgotBtn.onclick = openPasswordResetModal;
 
-$("#logoutBtn").onclick = async () => { try { await api.logout(); } catch (e) { } showGate(); };
+$("#logoutBtn").onclick = async () => { try { await api.logout(); } catch (e) {} showGate(); };
 $("#resetDemo").onclick = async () => {
   if (await confirmBox("همه تغییرات شما پاک و داده‌های نمونه دوباره ساخته شود؟", "بازنشانی")) {
     DemoAPI.reset();

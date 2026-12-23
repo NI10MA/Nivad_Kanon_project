@@ -53,7 +53,7 @@ const RemoteAPI = {
       throw new ApiError("ارتباط با سرور برقرار نشد.", 0);
     }
     let data = null;
-    try { data = await res.json(); } catch (e) { }
+    try { data = await res.json(); } catch (e) {}
     if (!res.ok) throw new ApiError((data && data.error) || "خطای سرور (" + res.status + ")", res.status);
     return data;
   },
@@ -78,7 +78,7 @@ const RemoteAPI = {
   async list(res) { return (await this._req("GET", this._base(res))).items; },
   create(res, data) { return this._req("POST", this._base(res), data); },
   update(res, id, data) { return this._req("PUT", this._base(res) + id + "/", data); },
-  remove(res, id) { return this._req("DELETE", this._base(res) + id + "/"); },
+  remove(res, id, params) { return this._req("DELETE", this._base(res) + id + "/" + this._qs(params)); },
 
   // قرارداد اختیاری مربیان (فقط مدیر کانون)
   uploadInstructorContract(instructorId, file) {
@@ -151,12 +151,12 @@ const DemoAPI = {
     };
   },
   load() {
-    try { const raw = localStorage.getItem(this.KEY); if (raw) { this.db = JSON.parse(raw); return; } } catch (e) { }
+    try { const raw = localStorage.getItem(this.KEY); if (raw) { this.db = JSON.parse(raw); return; } } catch (e) {}
     this.db = this._seed();
     this._persist();
   },
-  _persist() { try { localStorage.setItem(this.KEY, JSON.stringify(this.db)); } catch (e) { } },
-  reset() { try { localStorage.removeItem(this.KEY); } catch (e) { } this.db = this._seed(); this._persist(); },
+  _persist() { try { localStorage.setItem(this.KEY, JSON.stringify(this.db)); } catch (e) {} },
+  reset() { try { localStorage.removeItem(this.KEY); } catch (e) {} this.db = this._seed(); this._persist(); },
   async me() { return { authenticated: true, user: this.db.users[0] }; },
   async login() { return { user: this.db.users[0] }; },
   async logout() { return { ok: true }; },

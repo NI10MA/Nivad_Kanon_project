@@ -1,6 +1,6 @@
 import os
 """Extended API views: Online Contracts, Payment Gateway, Installments, Discounts & Escalation, SMS Panel, and Jalali Annual/Monthly & Financial Reports."""
-from datetime import date, timedelta
+from datetime import date, datetime, time as dt_time, timedelta
 import uuid
 
 from django.contrib.auth import get_user_model
@@ -44,6 +44,7 @@ from .permissions import (
     ACCESS_LEVELS,
     MAX_MANAGER_DISCOUNT_PERCENT,
     can_approve_discount,
+    get_assignable_roles,
     get_user_access_level,
     get_user_permissions,
     has_permission,
@@ -67,29 +68,23 @@ from .services.sms_service import get_sms_config, send_event_sms, send_sms
 User = get_user_model()
 
 
-def _completed_courses_q():
-    """دوره «برگزار شده» است: تاریخ پایانش گذشته و لغو نشده باشد."""
-    return Q(end_date__lt=timezone.localdate()) & ~Q(course_status="cancelled")
-
-
-def _report_course_status(c):
-    """وضعیت نمایشی دوره در گزارش‌ها."""
-    if c.is_deleted:
-        return "deleted"
-    if not c.is_active:
-        return "inactive"
-    if c.course_status == "cancelled":
-        return "cancelled"
-    if c.end_date and c.end_date < timezone.localdate():
-        return "completed"
-    return c.course_status
-
-
 def _err(message, status=400, fields=None):
     body = {"error": message}
     if fields:
         body["fields"] = fields
     return JsonResponse(body, status=status)
+
+
+def _day_start_dt(d: date):
+    """شروع روز به وقت محلی (سازگار با MySQL بدون نیاز به جداول Timezone)."""
+    dt = datetime.combine(d, dt_time.min)
+    return timezone.make_aware(dt) if timezone.is_naive(dt) else dt
+
+
+def _day_end_dt(d: date):
+    """پایان روز به وقت محلی (سازگار با MySQL بدون نیاز به جداول Timezone)."""
+    dt = datetime.combine(d, dt_time.max)
+    return timezone.make_aware(dt) if timezone.is_naive(dt) else dt
 
 
 def _body(request):
@@ -137,7 +132,7 @@ def _ensure_default_sms_templates():
     defaults = [
         ("booking_submitted", "ثبت درخواست رزرو", "متقاضی گرامی {{full_name}}، درخواست رزرو {{title}} برای تاریخ {{date}} ثبت شد و در انتظار بررسی مدیریت است."),
         ("contract_sent", "ارسال لینک قرارداد آنلاین", "متقاضی گرامی {{full_name}}، درخواست {{title}} تأیید شد. جهت مطالعه، امضای قرارداد آنلاین و پرداخت، وارد لینک زیر شوید:\n{{contract_url}}"),
-        ("payment_success", "تأیید پرداخت موفق", "پرداخت شما به مبلغ {{amount}} تومان برای {{title}} با کد پیگیری {{ref_id}} با موفقیت انجام شد. کانون فرهنگی و تربیتی مهدیه "),
+        ("payment_success", "تأیید پرداخت موفق", "پرداخت شما به مبلغ {{amount}} تومان برای {{title}} با کد پیگیری {{ref_id}} با موفقیت انجام شد. کانون دانش‌آموزی همدان"),
         ("discount_approved", "تأیید تخفیف توسط مسئول بالاتر", "متقاضی گرامی {{full_name}}، درخواست تخفیف شما برای {{title}} به مبلغ {{discount_amount}} تومان توسط مسئول ارشد تأیید شد."),
         ("discount_rejected", "رد درخواست تخفیف", "متقاضی گرامی {{full_name}}، درخواست تخفیف شما برای {{title}} مورد تأیید قرار نگرفت."),
         ("installment_reminder", "یادآوری سررسید قسط", "والدین/متقاضی گرامی {{full_name}}، سررسید قسط شماره {{installment_number}} به مبلغ {{amount}} تومان در تاریخ {{due_date}} می‌باشد. لطفاً نسبت به پرداخت اقدام فرمایید."),
@@ -322,6 +317,7 @@ def dashboard_roles(request):
         return denied
     return JsonResponse({
         "roles": [{"value": k, "label": v} for k, v in ACCESS_LEVELS],
+        "assignable_roles": [{"value": k, "label": v} for k, v in ACCESS_LEVELS if k in get_assignable_roles(request.user)],
         "current_access_level": get_user_access_level(request.user),
         "permissions": get_user_permissions(request.user),
         "can_approve_discount": can_approve_discount(request.user),
@@ -1217,6 +1213,22 @@ def discount_decide(request, pk):
                 enr.final_amount = final_amt
                 enr.save(update_fields=["base_amount", "discount_amount", "final_amount"])
 
+            # همگام‌سازی خودکار تخفیف مصوب با تراکنش‌های مالی مرتبط (در صورت وجود) برای دقت گزارشات مالی
+            tx_filter = Q()
+            if d.hall_booking_id:
+                tx_filter |= Q(hall_booking_id=d.hall_booking_id)
+            if d.stay_id:
+                tx_filter |= Q(stay_id=d.stay_id)
+            if d.enrollment_id:
+                tx_filter |= Q(enrollment_id=d.enrollment_id)
+            if tx_filter:
+                for linked_tx in PaymentTransaction.objects.select_for_update().filter(tx_filter).exclude(status="cancelled"):
+                    linked_tx.base_amount = base
+                    linked_tx.discount_amount = amt
+                    linked_tx.final_amount = final_amt
+                    linked_tx.save(update_fields=["base_amount", "discount_amount", "final_amount"])
+                    _sync_transaction_payment_state(linked_tx)
+
         _log_activity(
             request.user,
             f"discount_{decision}",
@@ -1336,13 +1348,19 @@ def payments_list(request):
     base_amount = _int_val(data.get("base_amount"), 0)
     discount_amount = _int_val(data.get("discount_amount"), 0)
     final_amount = _int_val(data.get("final_amount"), max(0, base_amount - discount_amount))
-    payment_method = data.get("payment_method") or "online"
-    default_paid = payment_method == "pos" or (payment_method in ("cash", "card_to_card") and data.get("mark_paid"))
-    status = data.get("status") or ("paid" if default_paid else "pending")
+    payment_method = (data.get("payment_method") or "online").strip()
+    default_paid = payment_method == "pos" or (payment_method in ("cash", "card_to_card", "online") and data.get("mark_paid"))
+    raw_status = str(data.get("status") or "").strip()
+    status = raw_status or ("paid" if default_paid else "pending")
     paid_amount = _int_val(data.get("paid_amount"), final_amount if status == "paid" else 0)
     if payment_method == "pos" and paid_amount == 0 and final_amount > 0:
         paid_amount = final_amount
         status = "paid"
+    elif final_amount > 0 and paid_amount >= final_amount:
+        paid_amount = final_amount
+        status = "paid"
+    elif 0 < paid_amount < final_amount and status not in ("cancelled", "failed"):
+        status = "partial"
 
     with transaction.atomic():
         tx = PaymentTransaction.objects.create(
@@ -1736,7 +1754,7 @@ def reports(request):
     if course_state == "active":
         course_qs = course_qs.filter(is_deleted=False, is_active=True)
     elif course_state == "completed":
-        course_qs = course_qs.filter(_completed_courses_q())
+        course_qs = course_qs.filter(course_status="completed")
     elif course_state == "deleted":
         course_qs = course_qs.filter(is_deleted=True)
 
@@ -1747,17 +1765,17 @@ def reports(request):
     act_qs = ActivityLog.objects.select_related("actor", "actor__profile").all()
 
     if start_d:
-        enr_qs = enr_qs.filter(created_at__date__gte=start_d)
-        stay_qs = stay_qs.filter(Q(check_in__gte=start_d) | Q(created_at__date__gte=start_d))
-        hall_qs = hall_qs.filter(Q(booking_date__gte=start_d) | Q(created_at__date__gte=start_d))
+        enr_qs = enr_qs.filter(created_at__gte=_day_start_dt(start_d))
+        stay_qs = stay_qs.filter(Q(check_in__gte=start_d) | Q(created_at__gte=_day_start_dt(start_d)))
+        hall_qs = hall_qs.filter(Q(booking_date__gte=start_d) | Q(created_at__gte=_day_start_dt(start_d)))
         att_qs = att_qs.filter(date__gte=start_d)
-        act_qs = act_qs.filter(created_at__date__gte=start_d)
+        act_qs = act_qs.filter(created_at__gte=_day_start_dt(start_d))
     if end_d:
-        enr_qs = enr_qs.filter(created_at__date__lte=end_d)
-        stay_qs = stay_qs.filter(Q(check_in__lte=end_d) | Q(created_at__date__lte=end_d))
-        hall_qs = hall_qs.filter(Q(booking_date__lte=end_d) | Q(created_at__date__lte=end_d))
+        enr_qs = enr_qs.filter(created_at__lte=_day_end_dt(end_d))
+        stay_qs = stay_qs.filter(Q(check_in__lte=end_d) | Q(created_at__lte=_day_end_dt(end_d)))
+        hall_qs = hall_qs.filter(Q(booking_date__lte=end_d) | Q(created_at__lte=_day_end_dt(end_d)))
         att_qs = att_qs.filter(date__lte=end_d)
-        act_qs = act_qs.filter(created_at__date__lte=end_d)
+        act_qs = act_qs.filter(created_at__lte=_day_end_dt(end_d))
 
     if category in ("educational", "sports"):
         enr_qs = enr_qs.filter(course__category=category)
@@ -1777,9 +1795,9 @@ def reports(request):
         c_sessions = c_att_qs.values("date").distinct().count()
         c_tx_qs = PaymentTransaction.objects.filter(enrollment__course=c).exclude(status="cancelled")
         if start_d:
-            c_tx_qs = c_tx_qs.filter(created_at__date__gte=start_d)
+            c_tx_qs = c_tx_qs.filter(created_at__gte=_day_start_dt(start_d))
         if end_d:
-            c_tx_qs = c_tx_qs.filter(created_at__date__lte=end_d)
+            c_tx_qs = c_tx_qs.filter(created_at__lte=_day_end_dt(end_d))
         c_fin = c_tx_qs.aggregate(
             gross=Coalesce(Sum("base_amount"), 0),
             discounts=Coalesce(Sum("discount_amount"), 0),
@@ -1800,7 +1818,7 @@ def reports(request):
             "financial_discounts": c_fin["discounts"] if can_see_fin else None,
             "financial_collected": c_fin["collected"] if can_see_fin else None,
             "expected_tuition": (c_enr * int(c.fee or 0)) if can_see_fin else None,
-            "course_status": _report_course_status(c),
+            "course_status": "deleted" if c.is_deleted else ("inactive" if not c.is_active else c.course_status),
             "is_active": c.is_active,
             "is_deleted": c.is_deleted,
             "deleted_at_jalali": format_jalali_datetime(c.deleted_at) if c.deleted_at else "",
@@ -1825,10 +1843,10 @@ def reports(request):
     monthly_breakdown = []
     for m in range(1, 13):
         ms, me = jalali_month_bounds(jy, m)
-        m_enr = Enrollment.objects.filter(created_at__date__gte=ms, created_at__date__lte=me).exclude(status="rejected").count()
+        m_enr = Enrollment.objects.filter(created_at__gte=_day_start_dt(ms), created_at__lte=_day_end_dt(me)).exclude(status="rejected").count()
         m_halls = HallBooking.objects.filter(booking_date__gte=ms, booking_date__lte=me).count()
         m_stays = Stay.objects.filter(check_in__gte=ms, check_in__lte=me).count()
-        m_courses = Course.objects.filter(Q(created_at__date__gte=ms, created_at__date__lte=me) | Q(start_date__gte=ms, start_date__lte=me)).count()
+        m_courses = Course.objects.filter(Q(created_at__gte=_day_start_dt(ms), created_at__lte=_day_end_dt(me)) | Q(start_date__gte=ms, start_date__lte=me)).count()
         monthly_breakdown.append({
             "month": m,
             "month_name": JALALI_MONTHS[m],
@@ -1901,11 +1919,11 @@ def reports(request):
     contracts_qs = ContractInstance.objects.all()
     sms_qs = SMSLog.objects.all()
     if start_d:
-        contracts_qs = contracts_qs.filter(created_at__date__gte=start_d)
-        sms_qs = sms_qs.filter(created_at__date__gte=start_d)
+        contracts_qs = contracts_qs.filter(created_at__gte=_day_start_dt(start_d))
+        sms_qs = sms_qs.filter(created_at__gte=_day_start_dt(start_d))
     if end_d:
-        contracts_qs = contracts_qs.filter(created_at__date__lte=end_d)
-        sms_qs = sms_qs.filter(created_at__date__lte=end_d)
+        contracts_qs = contracts_qs.filter(created_at__lte=_day_end_dt(end_d))
+        sms_qs = sms_qs.filter(created_at__lte=_day_end_dt(end_d))
 
     return JsonResponse({
         "filter": {
@@ -1928,7 +1946,7 @@ def reports(request):
             "students": User.objects.filter(is_staff=False).count(),
             "courses": Course.objects.filter(is_active=True, is_deleted=False).count(),
             "courses_all": course_qs.count(),
-            "courses_completed": course_qs.filter(_completed_courses_q(), is_deleted=False).count(),
+            "courses_completed": course_qs.filter(course_status="completed", is_deleted=False).count(),
             "courses_inactive": course_qs.filter(is_active=False, is_deleted=False).count(),
             "courses_deleted": course_qs.filter(is_deleted=True).count(),
             "instructors": Instructor.objects.filter(is_active=True, is_deleted=False).count(),
@@ -1986,11 +2004,11 @@ def financial_reports(request):
     disc_qs = DiscountRequest.objects.filter(status="approved").select_related("reviewed_by", "reviewed_by__profile")
 
     if start_d:
-        tx_qs = tx_qs.filter(created_at__date__gte=start_d)
-        disc_qs = disc_qs.filter(created_at__date__gte=start_d)
+        tx_qs = tx_qs.filter(created_at__gte=_day_start_dt(start_d))
+        disc_qs = disc_qs.filter(created_at__gte=_day_start_dt(start_d))
     if end_d:
-        tx_qs = tx_qs.filter(created_at__date__lte=end_d)
-        disc_qs = disc_qs.filter(created_at__date__lte=end_d)
+        tx_qs = tx_qs.filter(created_at__lte=_day_end_dt(end_d))
+        disc_qs = disc_qs.filter(created_at__lte=_day_end_dt(end_d))
     if source in ("hall", "stay", "course", "other"):
         tx_qs = tx_qs.filter(target_type=source)
         if source in ("hall", "stay", "course"):
@@ -2001,8 +2019,23 @@ def financial_reports(request):
         tx_qs = tx_qs.filter(payment_method=pay_method)
 
     tx_list = list(tx_qs)
+    disc_list = list(disc_qs.order_by("-reviewed_at", "-created_at"))
+    # مجموع تخفیف‌ها شامل تخفیف‌های ثبت‌شده در تراکنش‌ها + تخفیف‌های مصوبی که هنوز تراکنش مالی برایشان ثبت نشده است
+    tx_hb_ids = {t.hall_booking_id for t in tx_list if t.hall_booking_id and t.discount_amount > 0}
+    tx_st_ids = {t.stay_id for t in tx_list if t.stay_id and t.discount_amount > 0}
+    tx_enr_ids = {t.enrollment_id for t in tx_list if t.enrollment_id and t.discount_amount > 0}
+    standalone_disc_sum = 0
+    for dr in disc_list:
+        already_in_tx = (
+            (dr.hall_booking_id and dr.hall_booking_id in tx_hb_ids)
+            or (dr.stay_id and dr.stay_id in tx_st_ids)
+            or (dr.enrollment_id and dr.enrollment_id in tx_enr_ids)
+        )
+        if not already_in_tx:
+            standalone_disc_sum += int(dr.approved_amount or 0)
+
     gross_revenue = sum(t.base_amount for t in tx_list)
-    total_discounts = sum(t.discount_amount for t in tx_list)
+    total_discounts = sum(t.discount_amount for t in tx_list) + standalone_disc_sum
     net_revenue = sum(t.final_amount for t in tx_list)
     collected_revenue = sum(t.paid_amount for t in tx_list)
     remaining_receivables = sum(max(0, t.final_amount - t.paid_amount) for t in tx_list)
@@ -2066,7 +2099,7 @@ def financial_reports(request):
     monthly_financial = []
     for m in range(1, 13):
         ms, me = jalali_month_bounds(jy, m)
-        m_tx = PaymentTransaction.objects.exclude(status="cancelled").filter(created_at__date__gte=ms, created_at__date__lte=me)
+        m_tx = PaymentTransaction.objects.exclude(status="cancelled").filter(created_at__gte=_day_start_dt(ms), created_at__lte=_day_end_dt(me))
         agg = m_tx.aggregate(
             gross=Coalesce(Sum("base_amount"), 0),
             discount=Coalesce(Sum("discount_amount"), 0),
@@ -2107,6 +2140,7 @@ def financial_reports(request):
         "by_source": list(by_source.values()),
         "by_channel": by_channel,
         "monthly_financial": monthly_financial,
+        "approved_discounts": [_discount_dict(d) for d in disc_list],
         "installments_summary": inst_summary,
         "installments": inst_items,
         "itemized_revenues": [_payment_dict(t) for t in tx_list],
@@ -2322,13 +2356,13 @@ def instructor_performance_view(request, pk):
     tx_base = PaymentTransaction.objects.filter(enrollment__course__instructor=inst).exclude(status="cancelled")
 
     if start_d:
-        enr_base = enr_base.filter(created_at__date__gte=start_d)
+        enr_base = enr_base.filter(created_at__gte=_day_start_dt(start_d))
         att_base = att_base.filter(date__gte=start_d)
-        tx_base = tx_base.filter(created_at__date__gte=start_d)
+        tx_base = tx_base.filter(created_at__gte=_day_start_dt(start_d))
     if end_d:
-        enr_base = enr_base.filter(created_at__date__lte=end_d)
+        enr_base = enr_base.filter(created_at__lte=_day_end_dt(end_d))
         att_base = att_base.filter(date__lte=end_d)
-        tx_base = tx_base.filter(created_at__date__lte=end_d)
+        tx_base = tx_base.filter(created_at__lte=_day_end_dt(end_d))
 
     courses_list = []
     total_sessions = 0
@@ -2363,7 +2397,7 @@ def instructor_performance_view(request, pk):
             "title": c.title,
             "category": c.category,
             "delivery_mode": c.delivery_mode,
-            "course_status": _report_course_status(c),
+            "course_status": "deleted" if c.is_deleted else ("inactive" if not c.is_active else c.course_status),
             "is_active": c.is_active,
             "is_deleted": c.is_deleted,
             "capacity": c.capacity,
