@@ -23,9 +23,9 @@
 
   /* ---------- مسیر پوشه‌ها و تعداد دقیق فریم‌های موجود در هر پوشه ---------- */
   const CLIPS = {
-    earth: { dir: "frames/earth/", count: 122 }, // کره زمین تا سردر آموزشگاه (001..178)
+    earth: { dir: "frames/earth/", count: 178 }, // کره زمین تا سردر آموزشگاه (001..178)
     stairs: { dir: "frames/stairs/", count: 192 }, // بالا رفتن از پله‌ها (001..154)
-    hall: { dir: "frames/hall/", count: 233 }, // درهای شیشه‌ای تا سالن اصلی (001..152)
+    hall: { dir: "frames/hall/", count: 235 }, // درهای شیشه‌ای تا سالن اصلی (001..152)
   };
 
   /* ---------- «هر چند فریم در یک صفحه اسکرول» ----------
@@ -97,7 +97,9 @@
     push: 0, // ۰ → ۱  عبور دوربین از در اصلی به درهای شیشه‌ای
     hall: 0, // شماره فریم سالن
   };
-
+  const mobileMQ = window.matchMedia("(max-width: 768px)"); //تشخیص صفحه موبایل از دکستاپ
+  const isMobile = mobileMQ.matches;
+  mobileMQ.addEventListener("change", () => location.reload());
   let dirty = true; // یعنی canvas باید دوباره کشیده بشه
   let ready = false; // اسکرول فعاله
   let tl = null; // تایم‌لاین اسکرول
@@ -319,7 +321,7 @@
     if (a < 0 && b < 0) return;
     if (a < 0) return drawCover(map.get(b), alpha, zoom, ox, oy);
     drawCover(map.get(a), alpha, zoom, ox, oy);
-    if (b >= 0 && b-a <= 3) {
+    if (b >= 0 && b - a <= 3) {
       const t = clamp((f - a) / (b - a), 0, 1);
       if (t > 0.02) drawCover(map.get(b), alpha * t, zoom, ox, oy);
     }
@@ -367,9 +369,9 @@
       drawClip("hall", st.hall, hallA, 1.22 - 0.22 * easeOut(st.push));
     }
   }
-
+  /*تشخیص موبایب از دکستاپ*/
   gsap.ticker.add(() => {
-    if (dirty) render();
+    if (!isMobile && dirty) render();
   });
 
   /* ==========================================================
@@ -385,7 +387,10 @@
 
   let jumpTween = null;
   function scrollToTop() {
-    if (!ready) return;
+    if (!ready) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     const o = { y: window.scrollY };
     if (jumpTween) jumpTween.kill();
     jumpTween = gsap.to(o, {
@@ -499,6 +504,17 @@
   }
 
   async function boot() {
+    if (isMobile) {
+      setHeader(true);
+      loader.classList.add("is-done");
+      const li = document.createElement("li");
+      li.append(document.getElementById("headerAuthLink"));
+      nav.querySelector("ul").append(li);
+      document.addEventListener("click", (e) => {
+        if (!header.contains(e.target)) closeMenu();
+      });
+      return;
+    }
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
     resize();
