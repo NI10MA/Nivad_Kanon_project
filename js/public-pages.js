@@ -103,7 +103,8 @@
           const name = u.full_name || u.username;
           if (u.role === "admin") {
             link.href = "dashboard/index.html";
-            link.innerHTML = `<i class="fa-solid fa-gauge-high"></i><span>پنل مدیریت (${esc(name)})</span>`;
+            const panelTitle = u.access_level === "instructor" ? "پنل مربی" : "پنل مدیریت";
+            link.innerHTML = `<i class="fa-solid fa-gauge-high"></i><span>${panelTitle} (${esc(name)})</span>`;
           } else {
             link.href = "dashboard-login.html";
             link.innerHTML = `<i class="fa-regular fa-user"></i><span>پنل کاربری (${esc(name)})</span>`;
@@ -312,7 +313,7 @@
           .map(c => {
             const rem = Math.max(0, Number(c.capacity) - Number(c.enrolled));
             const mode = c.delivery_mode === "online" ? "آنلاین" : "حضوری";
-            return `<option value="${c.id}" ${rem <= 0 ? "disabled" : ""}>${esc(c.title)} (${mode} — ظرفیت خالی: ${fa(rem)} نفر)</option>`;
+            const feeTxt = Number(c.fee) > 0 ? ` — شهریه: ${fa(c.fee)} تومان` : " — رایگان"; return `<option value="${c.id}" ${rem <= 0 ? "disabled" : ""}>${esc(c.title)} (${mode}${feeTxt} — ظرفیت خالی: ${fa(rem)} نفر)</option>`;
           })
           .join("");
       if (selectedVal && courses.some(c => String(c.id) === String(selectedVal))) {
@@ -390,6 +391,10 @@
         });
         msg.textContent = r.message || "ثبت‌نام شما با موفقیت انجام شد و به لیست حضور و غیاب کلاس اضافه گردید.";
         msg.className = "form-feedback success";
+        if (r.requires_payment && r.payment_url) {
+          setTimeout(() => { window.location.href = r.payment_url; }, 700);
+          return;
+        }
         form.reset();
         await loadSessionUser();
         try {

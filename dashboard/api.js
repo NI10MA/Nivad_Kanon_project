@@ -90,6 +90,9 @@ const RemoteAPI = {
   instructorContractUrl(instructorId) { return `/api/dashboard/instructors/${instructorId}/contract/`; },
   instructorPerformance(instructorId, params) { return this._req("GET", `/dashboard/instructors/${instructorId}/performance/` + this._qs(params)); },
 
+  // پنل مربی (دوره‌های اختصاصی مربی)
+  instructorCourses() { return this._req("GET", "/dashboard/instructor/courses/"); },
+
   // ثبت‌نام‌های دوره و حضور و غیاب
   async getEnrollments(courseId) { return (await this._req("GET", "/dashboard/courses/" + courseId + "/enrollments/")).student_ids; },
   setEnrollments(courseId, ids) { return this._req("PUT", "/dashboard/courses/" + courseId + "/enrollments/", { student_ids: ids }); },

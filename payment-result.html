@@ -46,6 +46,7 @@
         <p id="payFeedback" class="form-feedback" role="status"></p>
 
         <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;">
+          <a id="studentPanelLink" class="public-card-link" href="dashboard-login.html" hidden>مشاهده دوره‌های من در پنل دانش‌آموز</a>
           <a class="public-card-link" href="portal.html">بازگشت به پرتال اصلی</a>
           <a class="public-card-link public-card-link--gold" href="index.html"> ورود به سایت کانون فرهنگی و تربیتی مهدیه</a>
         </div>
@@ -96,8 +97,12 @@
         const sbx = document.getElementById("sandboxActions");
         if (tx.status === "paid") {
           document.getElementById("payHeading").textContent = "پرداخت با موفقیت انجام شد";
-          document.getElementById("paySub").textContent = "رزرو و قرارداد شما به صورت قطعی ثبت گردید و رسید پیامکی ارسال شد.";
+          document.getElementById("paySub").textContent = tx.target_type === "course"
+            ? "پرداخت شهریه تأیید شد و ثبت‌نام شما نهایی گردید. نام شما به‌صورت خودکار در لیست دوره مربی و حضور و غیاب سامانه ثبت شد."
+            : "رزرو و قرارداد شما به صورت قطعی ثبت گردید و رسید پیامکی ارسال شد.";
           sbx.hidden = true;
+          const stuBtn = document.getElementById("studentPanelLink");
+          if (stuBtn && tx.target_type === "course") stuBtn.hidden = false;
         } else if (tx.status === "failed" || tx.status === "cancelled") {
           document.getElementById("payHeading").textContent = "پرداخت ناموفق یا لغو شد";
           document.getElementById("paySub").textContent = "در صورت کسر وجه، مبلغ به صورت خودکار توسط بانک بازگشت داده می‌شود.";

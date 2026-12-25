@@ -17,7 +17,10 @@ from .models import (
     ContractInstance,
     Course,
     DiscountRequest,
+    Course,
+    Enrollment,
     HallBooking,
+    Instructor,
     PaymentTransaction,
     Profile,
 )
@@ -352,3 +355,134 @@ class NivadSecurityTestSuite(TestCase):
         c_stu.force_login(self.student)
         r_ok = self._post_json(c_stu, f"/api/public/courses/{course.id}/enroll/", payload)
         self.assertIn(r_ok.status_code, (200, 201))
+
+
+class InstructorPanelAndCoursePaymentTests(TestCase):
+    """تست جامع پنل مربی، همگام‌سازی حضور و غیاب و درگاه پرداخت ثبت‌نام آنلاین دوره‌ها."""
+
+    def setUp(self):
+        self.manager = User.objects.create_user(username="mgr_inst_test", password="StrongPass!123", is_staff=True)
+        Profile.objects.create(user=self.manager, full_name="مدیر تست", phone="09120001111", access_level="kanon_manager")
+
+        self.inst_user_1 = User.objects.create_user(username="morabi_one", password="StrongPass!123", is_staff=True)
+        Profile.objects.create(user=self.inst_user_1, full_name="مربی اول", phone="09120002222", access_level="instructor")
+        self.inst1 = Instructor.objects.create(user=self.inst_user_1, full_name="مربی اول", specialty="برنامه‌نویسی", phone="09120002222")
+
+        self.inst_user_2 = User.objects.create_user(username="morabi_two", password="StrongPass!123", is_staff=True)
+        Profile.objects.create(user=self.inst_user_2, full_name="مربی دوم", phone="09120003333", access_level="instructor")
+        self.inst2 = Instructor.objects.create(user=self.inst_user_2, full_name="مربی دوم", specialty="شطرنج", phone="09120003333")
+
+        self.student = User.objects.create_user(username="stu_pay_test", password="StrongPass!123")
+        Profile.objects.create(user=self.student, full_name="دانش‌آموز تست", phone="09120004444", national_code="1234567890", access_level="student")
+
+        self.paid_course = Course.objects.create(title="پایتون پیشرفته", instructor=self.inst1, capacity=20, fee=500_000, is_active=True)
+        self.free_course = Course.objects.create(title="کارگاه رایگان قرآن", instructor=self.inst1, capacity=20, fee=0, is_active=True)
+        self.other_course = Course.objects.create(title="شطرنج مقدماتی", instructor=self.inst2, capacity=20, fee=200_000, is_active=True)
+
+    def _post_json(self, client, url, payload):
+        return client.post(url, data=json.dumps(payload), content_type="application/json")
+
+    @override_settings(DEBUG=True)
+    @patch.dict(os.environ, {"PAYMENT_GATEWAY_PROVIDER": "sandbox", "PAYMENT_SANDBOX": "1"})
+    def test_online_paid_course_requires_payment_before_entering_instructor_roster(self):
+        c_stu = Client()
+        c_stu.force_login(self.student)
+
+        # 1) ثبت‌نام آنلاین دوره پولی باید در حالت awaiting_payment بماند و لینک پرداخت برگرداند
+        r = self._post_json(c_stu, f"/api/public/courses/{self.paid_course.id}/enroll/", {
+            "course": self.paid_course.id,
+            "full_name": "دانش‌آموز تست",
+            "phone": "09120004444",
+            "national_code": "1234567890",
+        })
+        self.assertEqual(r.status_code, 201)
+        data = r.json()
+        self.assertTrue(data.get("requires_payment"))
+        self.assertTrue(data.get("payment_url"))
+        authority = data.get("authority")
+
+        enr = Enrollment.objects.get(course=self.paid_course, student=self.student)
+        self.assertEqual(enr.status, "awaiting_payment")
+        self.assertEqual(enr.payment_status, "unpaid")
+
+        # 2) پیش از پرداخت، دانش‌آموز نباید در لیست حضور و غیاب مربی نمایش داده شود
+        c_inst = Client()
+        c_inst.force_login(self.inst_user_1)
+        today = date.today().isoformat()
+        att_before = c_inst.get(f"/api/dashboard/attendance/?course={self.paid_course.id}&date={today}")
+        self.assertEqual(att_before.status_code, 200)
+        self.assertEqual(len(att_before.json()["records"]), 0)
+
+        # 3) پس از پرداخت موفق در درگاه، ثبت‌نام نهایی و وارد لیست دوره و حضور و غیاب مربی می‌شود
+        pay_res = self._post_json(c_stu, f"/api/payments/sandbox/{authority}/", {"action": "success"})
+        self.assertEqual(pay_res.status_code, 200)
+        enr.refresh_from_db()
+        self.assertEqual(enr.status, "approved")
+        self.assertEqual(enr.payment_status, "paid")
+
+        att_after = c_inst.get(f"/api/dashboard/attendance/?course={self.paid_course.id}&date={today}")
+        self.assertEqual(att_after.status_code, 200)
+        self.assertEqual(len(att_after.json()["records"]), 1)
+        self.assertEqual(att_after.json()["records"][0]["student"], self.student.id)
+
+        # 4) مربی می‌تواند حضور و غیاب را ثبت کند و نتیجه در پنل دانش‌آموز هم دیده می‌شود
+        save_att = self._post_json(c_inst, "/api/dashboard/attendance/", {
+            "course": self.paid_course.id,
+            "date": today,
+            "records": [{"student": self.student.id, "status": "present"}],
+        })
+        self.assertEqual(save_att.status_code, 200)
+
+        stu_dash = c_stu.get("/api/student/dashboard/").json()
+        self.assertEqual(stu_dash["stats"]["active_courses"], 1)
+        self.assertEqual(stu_dash["stats"]["present_sessions"], 1)
+
+    def test_instructor_rbac_strictly_scoped_to_own_courses(self):
+        c_inst = Client()
+        c_inst.force_login(self.inst_user_1)
+
+        # فقط دوره‌های خودش را می‌بیند
+        r_courses = c_inst.get("/api/dashboard/instructor/courses/")
+        self.assertEqual(r_courses.status_code, 200)
+        course_ids = {c["id"] for c in r_courses.json()["courses"]}
+        self.assertIn(self.paid_course.id, course_ids)
+        self.assertNotIn(self.other_course.id, course_ids)
+
+        # عدم دسترسی به حضور و غیاب دوره مربی دیگر (403)
+        today = date.today().isoformat()
+        r_other = c_inst.get(f"/api/dashboard/attendance/?course={self.other_course.id}&date={today}")
+        self.assertEqual(r_other.status_code, 403)
+
+        # عدم دسترسی به بخش‌های مدیریتی و مالی (403)
+        self.assertEqual(c_inst.get("/api/dashboard/users/").status_code, 403)
+        self.assertEqual(c_inst.get("/api/dashboard/payments/").status_code, 403)
+        self.assertEqual(c_inst.get("/api/dashboard/courses/").status_code, 403)
+
+    def test_manual_enrollment_creates_student_credentials_for_panel_login(self):
+        c_mgr = Client()
+        c_mgr.force_login(self.manager)
+        r = self._post_json(c_mgr, "/api/dashboard/enrollments/", {
+            "course": self.paid_course.id,
+            "full_name": "علی رضایی",
+            "national_code": "0011223344",
+            "phone": "09121112233",
+            "grade": "متوسطه اول",
+            "school_name": "دبیرستان نمونه",
+            "student_username": "ali_rezaei_1",
+            "student_password": "StudentPass!123",
+            "status": "approved",
+        })
+        self.assertEqual(r.status_code, 201)
+        body = r.json()
+        self.assertEqual(body.get("student_username"), "ali_rezaei_1")
+
+        # دانش‌آموز می‌تواند با همین نام کاربری و رمز وارد پنل دانش‌آموز شود
+        c_stu = Client()
+        r_login = self._post_json(c_stu, "/api/auth/login/", {
+            "username": "ali_rezaei_1",
+            "password": "StudentPass!123",
+        })
+        self.assertEqual(r_login.status_code, 200)
+        dash = c_stu.get("/api/student/dashboard/").json()
+        self.assertTrue(dash.get("authenticated"))
+        self.assertEqual(dash["stats"]["active_courses"], 1)

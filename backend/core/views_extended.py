@@ -197,11 +197,31 @@ def _sync_transaction_payment_state(tx: PaymentTransaction):
         if p_status == "paid" and st.status in ("awaiting_payment", "awaiting_contract", "pending"):
             st.status = "approved"
         st.save(update_fields=["payment_status", "payment_method", "status"])
+    target_enrs = []
     if tx.enrollment_id:
-        enr = tx.enrollment
+        target_enrs.append(tx.enrollment)
+    notes_str = str(tx.notes or "")
+    if "enrollment_ids:" in notes_str:
+        raw_ids = notes_str.split("enrollment_ids:", 1)[1].split()[0].strip()
+        extra_ids = [int(x) for x in raw_ids.split(",") if x.strip().isdigit()]
+        seen_ids = {e.id for e in target_enrs}
+        extra_ids = [i for i in extra_ids if i not in seen_ids]
+        if extra_ids:
+            target_enrs.extend(list(Enrollment.objects.filter(pk__in=extra_ids, is_deleted=False)))
+    for enr in target_enrs:
         enr.payment_status = p_status
         enr.payment_method = tx.payment_method if tx.payment_method in dict(Enrollment.PAYMENT_METHODS) else "online"
-        enr.save(update_fields=["payment_status", "payment_method"])
+        if p_status == "paid" and enr.status in ("awaiting_payment", "pending"):
+            enr.status = "approved"
+        enr.save(update_fields=["payment_status", "payment_method", "status"])
+        if p_status == "paid":
+            _log_activity(
+                enr.student,
+                "finalize_enrollment",
+                "enrollment",
+                enr.id,
+                f"تأیید نهایی ثبت‌نام دوره پس از پرداخت ({enr.full_name or enr.student})",
+            )
     if tx.contract_id and p_status == "paid":
         ct = tx.contract
         if ct.status != "paid":
@@ -944,6 +964,7 @@ def payment_status(request, authority):
     return JsonResponse({
         "transaction": {
             "title": tx.title,
+            "target_type": tx.target_type,
             "final_amount": tx.final_amount,
             "paid_amount": tx.paid_amount,
             "status": tx.status,
@@ -1622,7 +1643,7 @@ def sms_send_view(request):
         course_id = _int_val(data.get("course_id"), 0)
         if not course_id:
             return _err("انتخاب دوره الزامی است.")
-        for e in Enrollment.objects.filter(course_id=course_id, is_deleted=False).exclude(status="rejected"):
+        for e in Enrollment.objects.filter(course_id=course_id, is_deleted=False, status="approved"):
             if e.phone:
                 recipients.append((e.phone, e.full_name))
     elif target == "all_students":
@@ -1843,7 +1864,7 @@ def reports(request):
     monthly_breakdown = []
     for m in range(1, 13):
         ms, me = jalali_month_bounds(jy, m)
-        m_enr = Enrollment.objects.filter(created_at__gte=_day_start_dt(ms), created_at__lte=_day_end_dt(me)).exclude(status="rejected").count()
+        m_enr = Enrollment.objects.filter(created_at__gte=_day_start_dt(ms), created_at__lte=_day_end_dt(me), is_deleted=False, status="approved").count()
         m_halls = HallBooking.objects.filter(booking_date__gte=ms, booking_date__lte=me).count()
         m_stays = Stay.objects.filter(check_in__gte=ms, check_in__lte=me).count()
         m_courses = Course.objects.filter(Q(created_at__gte=_day_start_dt(ms), created_at__lte=_day_end_dt(me)) | Q(start_date__gte=ms, start_date__lte=me)).count()
@@ -1952,7 +1973,7 @@ def reports(request):
             "instructors": Instructor.objects.filter(is_active=True, is_deleted=False).count(),
             "accommodation_capacity": acc_cap,
             "accommodation_occupied": acc_occ,
-            "enrollments": enr_qs.exclude(status="rejected").count(),
+            "enrollments": enr_qs.filter(is_deleted=False, status="approved").count(),
             "sessions_held_total": total_sessions_held,
             "attendance_rate_avg": avg_attendance_rate,
             "contracts_total": contracts_qs.count(),
@@ -2351,7 +2372,7 @@ def instructor_performance_view(request, pk):
     can_see_fin = has_permission(request.user, "financial_reports")
 
     courses_qs = Course.objects.filter(instructor=inst).order_by("-created_at")
-    enr_base = Enrollment.objects.filter(course__instructor=inst).exclude(status="rejected")
+    enr_base = Enrollment.objects.filter(course__instructor=inst, is_deleted=False, status="approved")
     att_base = Attendance.objects.filter(course__instructor=inst)
     tx_base = PaymentTransaction.objects.filter(enrollment__course__instructor=inst).exclude(status="cancelled")
 

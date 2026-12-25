@@ -43,6 +43,7 @@ urlpatterns = [
     path("dashboard/users/", views.users_list),
     path("dashboard/users/<int:pk>/", views.users_detail),
     path("dashboard/courses/<int:pk>/enrollments/", views.course_enrollments),
+    path("dashboard/instructor/courses/", views.instructor_courses_view),
     path("dashboard/attendance/", views.attendance_view),
 
     # قرارداد مربیان (فقط مدیر کانون) و خلاصه مالی محدود کارشناس

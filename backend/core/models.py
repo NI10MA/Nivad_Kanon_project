@@ -35,6 +35,14 @@ class Instructor(models.Model):
         ("official_moe", "مربی رسمی آموزش و پرورش"),
         ("contractual", "مربی قراردادی"),
     ]
+    user = models.OneToOneField(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="instructor_profile",
+        verbose_name="حساب کاربری مربی",
+    )
     full_name = models.CharField("نام مربی", max_length=120)
     specialty = models.CharField("تخصص", max_length=120, blank=True)
     phone = models.CharField("تلفن", max_length=20, blank=True)
@@ -95,7 +103,8 @@ class Course(models.Model):
 class Enrollment(models.Model):
     STATUSES = [
         ("pending", "در انتظار بررسی"),
-        ("approved", "تأیید شده"),
+        ("awaiting_payment", "در انتظار پرداخت"),
+        ("approved", "تأیید و نهایی شده"),
         ("rejected", "رد شده"),
     ]
     PAYMENT_METHODS = [
@@ -124,7 +133,7 @@ class Enrollment(models.Model):
     final_amount = models.PositiveBigIntegerField("مبلغ نهایی (تومان)", default=0)
     payment_method = models.CharField("روش پرداخت", max_length=20, choices=PAYMENT_METHODS, default="online")
     payment_status = models.CharField("وضعیت پرداخت", max_length=20, choices=PAYMENT_STATUSES, default="unpaid")
-    status = models.CharField("وضعیت", max_length=12, choices=STATUSES, default="approved")
+    status = models.CharField("وضعیت", max_length=24, choices=STATUSES, default="approved")
     is_deleted = models.BooleanField("حذف‌شده (آرشیو)", default=False)
     deleted_at = models.DateTimeField("زمان حذف", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

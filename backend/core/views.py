@@ -26,6 +26,7 @@ from .models import (
     HallBooking,
     Instructor,
     LoginAttempt,
+    PaymentTransaction,
     Profile,
     Stay,
 )
@@ -41,10 +42,12 @@ from .permissions import (
     has_permission,
     is_dashboard_user,
     is_district_higher_authority,
+    is_instructor,
     is_kanon_manager,
     normalize_access_level,
 )
 from .security import get_client_ip
+from .services.payment_gateway import initiate_payment
 from .services.sms_service import send_event_sms
 from .views_extended import (  # noqa: F401
     _ensure_default_sms_templates,
@@ -158,11 +161,89 @@ def validation_response(exc):
     return err(" ".join(exc.messages), 400)
 
 
+def _resolve_instructor_for_user(user):
+    """یافتن پروفایل مربی متصل به کاربر؛ در صورت نبود اتصال مستقیم، تطبیق امن با تلفن یا نام کامل."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return None
+    inst = Instructor.objects.filter(user=user, is_deleted=False).first()
+    if inst:
+        return inst
+    prof = getattr(user, "profile", None)
+    if prof:
+        phone = normalize_digits(prof.phone)
+        if phone:
+            cand = Instructor.objects.filter(user__isnull=True, is_deleted=False, phone=phone).first()
+            if cand:
+                cand.user = user
+                cand.save(update_fields=["user"])
+                return cand
+        fname = (prof.full_name or "").strip()
+        if fname:
+            cand = Instructor.objects.filter(user__isnull=True, is_deleted=False, full_name=fname).first()
+            if cand:
+                cand.user = user
+                cand.save(update_fields=["user"])
+                return cand
+    return None
+
+
+def _start_course_enrollment_payment(request, enrollments, payer_name, payer_phone):
+    """ایجاد تراکنش پرداخت آنلاین برای یک یا چند ثبت‌نام دوره و شروع درگاه پرداخت."""
+    total_amount = sum(int(e.final_amount or 0) for e in enrollments)
+    titles = [e.course.title for e in enrollments if e.course]
+    if len(titles) == 1:
+        title = f"شهریه ثبت‌نام دوره «{titles[0]}»"
+    else:
+        title = f"شهریه ثبت‌نام {len(titles)} دوره ({'، '.join(titles[:3])})"
+    enr_ids_note = "enrollment_ids:" + ",".join(str(e.id) for e in enrollments)
+    primary_enr = enrollments[0]
+
+    # لغو تراکنش‌های معلق قبلی برای همین ثبت‌نام تا فقط یک لینک معتبر وجود داشته باشد
+    PaymentTransaction.objects.filter(
+        enrollment=primary_enr, status="pending", payment_method="online"
+    ).update(status="cancelled")
+
+    tx = PaymentTransaction.objects.create(
+        target_type="course",
+        enrollment=primary_enr,
+        title=title[:180],
+        payer_name=(payer_name or "")[:120],
+        payer_phone=(payer_phone or "")[:20],
+        base_amount=total_amount,
+        discount_amount=0,
+        final_amount=total_amount,
+        paid_amount=0,
+        payment_method="online",
+        status="pending",
+        notes=enr_ids_note,
+    )
+    callback_url = request.build_absolute_uri(f"/api/payments/callback/?tx={tx.tracking_code}")
+    gw = initiate_payment(
+        amount=tx.final_amount,
+        description=tx.title,
+        callback_url=callback_url,
+        mobile=tx.payer_phone,
+        order_id=tx.tracking_code,
+    )
+    if not gw.get("ok"):
+        tx.status = "failed"
+        tx.save(update_fields=["status"])
+        return tx, gw
+    tx.gateway_provider = gw.get("provider") or "sandbox"
+    tx.authority = gw.get("authority") or ""
+    tx.save(update_fields=["gateway_provider", "authority"])
+    return tx, gw
+
+
 def user_dict(u, actor=None):
     p = getattr(u, "profile", None)
     level = get_user_access_level(u)
     level_label = dict(PROFILE_ACCESS_CHOICES).get(level, level)
     is_dash = level in DASHBOARD_ROLES
+    inst_id = None
+    if level == "instructor":
+        inst = Instructor.objects.filter(user=u, is_deleted=False).first()
+        inst_id = inst.id if inst else None
     d = {
         "id": u.id,
         "username": u.username,
@@ -173,6 +254,7 @@ def user_dict(u, actor=None):
         "role": "admin" if is_dash else "student",
         "access_level": level,
         "access_level_label": level_label,
+        "instructor_id": inst_id,
         "permissions": get_user_permissions(u),
         "assignable_roles": get_assignable_roles(u),
         "is_active": u.is_active,
@@ -329,7 +411,7 @@ def public_courses(request):
         .annotate(
             active_enrolled=Count(
                 "enrollments",
-                filter=Q(enrollments__is_deleted=False) & ~Q(enrollments__status="rejected"),
+                filter=Q(enrollments__is_deleted=False, enrollments__status="approved"),
                 distinct=True,
             )
         )
@@ -396,7 +478,7 @@ def _resolve_or_create_student(request, full_name, phone, national_code, course=
         )
         already_in_course = (
             course is not None
-            and Enrollment.objects.filter(course=course, student=user, is_deleted=False).exclude(status="rejected").exists()
+            and Enrollment.objects.filter(course=course, student=user, is_deleted=False, status="approved").exists()
         )
         if same_person and not already_in_course:
             if full_name:
@@ -411,7 +493,7 @@ def _resolve_or_create_student(request, full_name, phone, national_code, course=
     if clean_ph and not clean_nc:
         prof_qs = Profile.objects.select_related("user").filter(phone__endswith=clean_ph, user__is_staff=False)
         for prof in prof_qs:
-            if course is None or not Enrollment.objects.filter(course=course, student=prof.user, is_deleted=False).exclude(status="rejected").exists():
+            if course is None or not Enrollment.objects.filter(course=course, student=prof.user, is_deleted=False, status="approved").exists():
                 if full_name:
                     prof.full_name = full_name[:120]
                     prof.save()
@@ -480,21 +562,26 @@ def public_enroll(request, course_id=None):
         return err("کد ملی باید یک عدد ۱۰ رقمی معتبر باشد.")
 
     if national_code and Enrollment.objects.filter(
-        course=course, national_code=national_code, is_deleted=False
-    ).exclude(status="rejected").exists():
-        return err("دانش‌آموز با این کد ملی قبلاً در این دوره ثبت‌نام شده است.", 409)
+        course=course, national_code=national_code, is_deleted=False, status="approved"
+    ).exists():
+        return err("دانش‌آموز با این کد ملی قبلاً در این دوره ثبت‌نام قطعی شده است.", 409)
 
     student = _resolve_or_create_student(request, full_name, phone, national_code, course=course)
     if student is None:
         return err("برای ثبت‌نام لطفاً نام و نام خانوادگی دانش‌آموز و شماره تماس والدین را وارد کنید.", 401)
 
     existing = Enrollment.objects.filter(course=course, student=student).first()
-    if existing and not existing.is_deleted and existing.status != "rejected":
-        return err("این دانش‌آموز قبلاً در این دوره ثبت‌نام شده است.", 409)
+    if existing and not existing.is_deleted and existing.status == "approved":
+        return err("این دانش‌آموز قبلاً در این دوره ثبت‌نام قطعی شده است.", 409)
 
-    active_count = course.enrollments.filter(is_deleted=False).exclude(status="rejected").count()
+    active_count = course.enrollments.filter(is_deleted=False, status="approved").count()
     if active_count >= course.capacity:
         return err("ظرفیت این دوره تکمیل شده است.", 409)
+
+    needs_payment = int(course.fee or 0) > 0
+    enr_status = "awaiting_payment" if needs_payment else "approved"
+    enr_pay_status = "unpaid" if needs_payment else "paid"
+    enr_pay_method = "online" if needs_payment else "free"
 
     with transaction.atomic():
         if existing:
@@ -505,8 +592,11 @@ def public_enroll(request, course_id=None):
             existing.school_name = school_name[:120]
             existing.note = note[:1000]
             existing.base_amount = course.fee
+            existing.discount_amount = 0
             existing.final_amount = course.fee
-            existing.status = "approved"
+            existing.payment_method = enr_pay_method
+            existing.payment_status = enr_pay_status
+            existing.status = enr_status
             existing.is_deleted = False
             existing.deleted_at = None
             existing.save()
@@ -522,24 +612,44 @@ def public_enroll(request, course_id=None):
                 school_name=school_name[:120],
                 note=note[:1000],
                 base_amount=course.fee,
+                discount_amount=0,
                 final_amount=course.fee,
-                status="approved",
+                payment_method=enr_pay_method,
+                payment_status=enr_pay_status,
+                status=enr_status,
             )
 
-        today = timezone.localdate()
-        Attendance.objects.get_or_create(
-            course=course,
-            student=student,
-            date=today,
-            defaults={"status": "present"},
+        _log_activity(
+            student,
+            "enroll_course_pending_payment" if needs_payment else "enroll_course",
+            "enrollment",
+            enrollment.id,
+            f"ثبت‌نام {'در انتظار پرداخت' if needs_payment else 'قطعی'} {full_name} در دوره {course.title}",
         )
-        _log_activity(student, "enroll_course", "enrollment", enrollment.id, f"ثبت‌نام {full_name} در دوره {course.title}")
+
+    if needs_payment:
+        tx, gw = _start_course_enrollment_payment(request, [enrollment], full_name, phone)
+        if not gw.get("ok"):
+            return err(gw.get("error") or "اتصال به درگاه پرداخت ممکن نشد.", 502)
+        return JsonResponse({
+            "ok": True,
+            "requires_payment": True,
+            "id": enrollment.id,
+            "enrollment_id": enrollment.id,
+            "student_id": student.id,
+            "amount": tx.final_amount,
+            "authority": tx.authority,
+            "payment_url": gw.get("payment_url"),
+            "message": f"درخواست ثبت‌نام «{full_name}» در دوره «{course.title}» ثبت شد. برای نهایی‌شدن ثبت‌نام و ورود به لیست دوره مربی، در حال انتقال به درگاه پرداخت هستید…",
+        }, status=201)
 
     return JsonResponse({
         "ok": True,
+        "requires_payment": False,
         "id": enrollment.id,
+        "enrollment_id": enrollment.id,
         "student_id": student.id,
-        "message": f"ثبت‌نام «{full_name}» در دوره «{course.title}» نهایی شد و مشخصات دانش‌آموز به صورت خودکار وارد لیست حضور و غیاب کلاس در پنل مدیریت گردید.",
+        "message": f"ثبت‌نام «{full_name}» در دوره رایگان «{course.title}» نهایی شد و دانش‌آموز وارد لیست دوره و حضور و غیاب مربی گردید.",
     }, status=201)
 
 
@@ -577,24 +687,38 @@ def student_dashboard(request):
         .order_by("-created_at")
     )
     enrollments = []
+    pending_enrollments = []
     for e in enr_qs:
         c = e.course
         if not c or c.is_deleted:
             continue
-        enrollments.append({
+        item = {
             "id": e.id,
             "course_id": c.id,
             "title": c.title,
             "category": c.category,
             "delivery_mode": c.delivery_mode,
             "level": c.level,
+            "fee": c.fee,
             "instructor": c.instructor.full_name if c.instructor else "",
             "status": e.status,
+            "payment_status": e.payment_status,
             "grade": e.grade,
             "school_name": e.school_name,
             "created_at": e.created_at.date().isoformat() if e.created_at else "",
             "created_at_jalali": format_jalali(e.created_at.date()) if e.created_at else "",
-        })
+        }
+        if e.status == "approved":
+            enrollments.append(item)
+        elif e.status == "awaiting_payment":
+            pending_tx = (
+                PaymentTransaction.objects.filter(enrollment=e, status="pending")
+                .order_by("-id")
+                .first()
+            )
+            item["authority"] = pending_tx.authority if pending_tx else ""
+            item["payment_url"] = f"/payment-result.html?authority={pending_tx.authority}" if (pending_tx and pending_tx.authority) else ""
+            pending_enrollments.append(item)
 
     att_qs = (
         Attendance.objects.filter(student=u)
@@ -643,6 +767,7 @@ def student_dashboard(request):
             "attendance_rate": attendance_rate,
         },
         "enrollments": enrollments,
+        "pending_enrollments": pending_enrollments,
         "attendance_by_date": attendance_by_date,
         "attendance_records": attendance_records,
     })
@@ -685,20 +810,24 @@ def student_enroll(request):
         return err("دوره‌های انتخاب‌شده فعال یا معتبر نیستند.", 404)
 
     enrolled_titles = []
+    pending_enrollments = []
     already_titles = []
     full_titles = []
-    today = timezone.localdate()
 
     with transaction.atomic():
         for course in courses:
             existing = Enrollment.objects.filter(course=course, student=user).first()
-            if existing and not existing.is_deleted and existing.status != "rejected":
+            if existing and not existing.is_deleted and existing.status == "approved":
                 already_titles.append(course.title)
                 continue
-            active_count = course.enrollments.filter(is_deleted=False).exclude(status="rejected").count()
+            active_count = course.enrollments.filter(is_deleted=False, status="approved").count()
             if active_count >= course.capacity:
                 full_titles.append(course.title)
                 continue
+            needs_payment = int(course.fee or 0) > 0
+            enr_status = "awaiting_payment" if needs_payment else "approved"
+            enr_pay_status = "unpaid" if needs_payment else "paid"
+            enr_pay_method = "online" if needs_payment else "free"
             if existing:
                 existing.full_name = full_name
                 existing.phone = phone
@@ -708,13 +837,17 @@ def student_enroll(request):
                 if school_name:
                     existing.school_name = school_name
                 existing.base_amount = course.fee
+                existing.discount_amount = 0
                 existing.final_amount = course.fee
-                existing.status = "approved"
+                existing.payment_method = enr_pay_method
+                existing.payment_status = enr_pay_status
+                existing.status = enr_status
                 existing.is_deleted = False
                 existing.deleted_at = None
                 existing.save()
+                enr = existing
             else:
-                Enrollment.objects.create(
+                enr = Enrollment.objects.create(
                     course=course,
                     student=user,
                     full_name=full_name,
@@ -723,27 +856,46 @@ def student_enroll(request):
                     grade=grade,
                     school_name=school_name,
                     base_amount=course.fee,
+                    discount_amount=0,
                     final_amount=course.fee,
-                    status="approved",
+                    payment_method=enr_pay_method,
+                    payment_status=enr_pay_status,
+                    status=enr_status,
                 )
-            Attendance.objects.get_or_create(
-                course=course,
-                student=user,
-                date=today,
-                defaults={"status": "present"},
-            )
-            enrolled_titles.append(course.title)
+            if needs_payment:
+                pending_enrollments.append(enr)
+            else:
+                enrolled_titles.append(course.title)
 
-    if not enrolled_titles:
+    if not enrolled_titles and not pending_enrollments:
         if full_titles:
             return err(f"ظرفیت دوره(های) «{'، '.join(full_titles)}» تکمیل است.", 409)
         if already_titles:
-            return err(f"شما قبلاً در دوره(های) «{'، '.join(already_titles)}» ثبت‌نام کرده‌اید.", 409)
+            return err(f"شما قبلاً در دوره(های) «{'، '.join(already_titles)}» ثبت‌نام قطعی کرده‌اید.", 409)
         return err("ثبت‌نام انجام نشد.")
 
-    msg = f"ثبت‌نام شما در دوره(های) «{'، '.join(enrolled_titles)}» با موفقیت انجام شد و به لیست حضور و غیاب کلاس اضافه گردید."
+    if pending_enrollments:
+        tx, gw = _start_course_enrollment_payment(request, pending_enrollments, full_name, phone)
+        if not gw.get("ok"):
+            return err(gw.get("error") or "اتصال به درگاه پرداخت ممکن نشد.", 502)
+        pending_titles = [e.course.title for e in pending_enrollments]
+        return JsonResponse({
+            "ok": True,
+            "requires_payment": True,
+            "payment_url": gw.get("payment_url"),
+            "authority": tx.authority,
+            "amount": tx.final_amount,
+            "enrolled_courses": enrolled_titles,
+            "pending_courses": pending_titles,
+            "already_enrolled": already_titles,
+            "full_courses": full_titles,
+            "message": f"برای نهایی‌شدن ثبت‌نام دوره(های) «{'، '.join(pending_titles)}» و ورود نام شما به لیست دوره مربی، در حال انتقال به درگاه پرداخت هستید…",
+        }, status=201)
+
+    msg = f"ثبت‌نام شما در دوره(های) رایگان «{'، '.join(enrolled_titles)}» نهایی شد و به لیست دوره و حضور و غیاب مربی اضافه گردید."
     return JsonResponse({
         "ok": True,
+        "requires_payment": False,
         "enrolled_courses": enrolled_titles,
         "already_enrolled": already_titles,
         "full_courses": full_titles,
@@ -1125,7 +1277,7 @@ class CourseRes(Resource):
             .annotate(
                 enrolled=Count(
                     "enrollments",
-                    filter=Q(enrollments__is_deleted=False) & ~Q(enrollments__status="rejected"),
+                    filter=Q(enrollments__is_deleted=False, enrollments__status="approved"),
                     distinct=True,
                 )
             )
@@ -1134,7 +1286,7 @@ class CourseRes(Resource):
     def to_dict(self, c):
         enrolled = getattr(c, "enrolled", None)
         if enrolled is None:
-            enrolled = c.enrollments.filter(is_deleted=False).exclude(status="rejected").count()
+            enrolled = c.enrollments.filter(is_deleted=False, status="approved").count()
         return {
             "id": c.id,
             "title": c.title,
@@ -1172,36 +1324,115 @@ class EnrollmentRes(Resource):
 
     def save(self, obj, data):
         self.assign(obj, data)
-        if not obj.student_id:
-            course_obj = Course.objects.filter(pk=obj.course_id).first() if obj.course_id else None
-            resolved = _resolve_or_create_student(
-                None, obj.full_name, obj.phone, obj.national_code, course=course_obj
-            )
-            if resolved:
-                obj.student = resolved
-        elif obj.student_id:
-            prof = getattr(obj.student, "profile", None)
-            if prof:
-                if not obj.full_name:
+        if obj.phone:
+            obj.phone = normalize_digits(obj.phone)[:20]
+        if obj.national_code:
+            obj.national_code = "".join(DIGITS_RE.findall(normalize_digits(obj.national_code)))[:10]
+
+        student_username = str(data.get("student_username") or data.get("username") or "").strip()
+        student_password = str(data.get("student_password") or data.get("password") or "")
+        creating_enr = obj.pk is None
+
+        # اگر دانش‌آموز از قبل با این کد ملی حساب دانش‌آموزی دارد، شناسایی شود
+        existing_student = obj.student if obj.student_id else None
+        if existing_student is None and obj.national_code:
+            prof_match = Profile.objects.select_related("user").filter(
+                national_code=obj.national_code, user__is_staff=False
+            ).first()
+            if prof_match:
+                existing_student = prof_match.user
+
+        errors = {}
+        if student_username:
+            if not USERNAME_RE.match(student_username):
+                errors["student_username"] = "نام کاربری دانش‌آموز باید ۳ تا ۲۴ کاراکتر انگلیسی، عدد یا زیرخط باشد."
+            else:
+                dup_qs = User.objects.filter(username__iexact=student_username)
+                if existing_student:
+                    dup_qs = dup_qs.exclude(pk=existing_student.pk)
+                if dup_qs.exists():
+                    errors["student_username"] = "این نام کاربری قبلاً در سامانه ثبت شده است."
+        elif creating_enr and existing_student is None and student_password:
+            errors["student_username"] = "برای ایجاد حساب ورود دانش‌آموز، وارد کردن نام کاربری الزامی است."
+
+        if student_password:
+            try:
+                validate_password(student_password, existing_student or User(username=student_username))
+            except ValidationError as exc:
+                errors["student_password"] = " ".join(exc.messages)
+        elif creating_enr and existing_student is None and student_username:
+            errors["student_password"] = "برای ساخت حساب کاربری دانش‌آموز، وارد کردن رمز عبور الزامی است."
+
+        if errors:
+            raise ValidationError(errors)
+
+        with transaction.atomic():
+            if existing_student is not None:
+                obj.student = existing_student
+                # همگام‌سازی نام کاربری و رمز عبور فقط برای حساب‌های دانش‌آموزی (غیرمدیریتی)
+                if not is_dashboard_user(existing_student):
+                    changed_user = False
+                    if student_username and existing_student.username != student_username:
+                        existing_student.username = student_username
+                        changed_user = True
+                    if student_password:
+                        existing_student.set_password(student_password)
+                        changed_user = True
+                    if changed_user:
+                        existing_student.save()
+                prof, _ = Profile.objects.get_or_create(user=existing_student)
+                if obj.full_name:
+                    prof.full_name = obj.full_name[:120]
+                elif prof.full_name:
                     obj.full_name = prof.full_name
-                if not obj.phone:
+                if obj.phone:
+                    prof.phone = obj.phone[:20]
+                elif prof.phone:
                     obj.phone = prof.phone
-                if not obj.national_code:
-                    obj.national_code = getattr(prof, "national_code", "")
-        if obj.base_amount == 0 and obj.course_id:
-            c = Course.objects.filter(pk=obj.course_id).first()
-            if c:
-                obj.base_amount = c.fee
-        obj.final_amount = max(0, int(obj.base_amount or 0) - int(obj.discount_amount or 0))
-        obj.full_clean()
-        obj.save()
-        if obj.status != "rejected" and obj.course_id and obj.student_id:
-            Attendance.objects.get_or_create(
-                course_id=obj.course_id,
-                student_id=obj.student_id,
-                date=timezone.localdate(),
-                defaults={"status": "present"},
-            )
+                if obj.national_code:
+                    prof.national_code = obj.national_code[:10]
+                elif prof.national_code:
+                    obj.national_code = prof.national_code
+                prof.save()
+            elif student_username:
+                new_stu = User(username=student_username, is_staff=False, is_active=True)
+                new_stu.set_password(student_password)
+                new_stu.save()
+                Profile.objects.create(
+                    user=new_stu,
+                    full_name=(obj.full_name or student_username)[:120],
+                    phone=(obj.phone or "")[:20],
+                    national_code=(obj.national_code or "")[:10],
+                    access_level="student",
+                )
+                obj.student = new_stu
+            else:
+                course_obj = Course.objects.filter(pk=obj.course_id).first() if obj.course_id else None
+                resolved = _resolve_or_create_student(
+                    None, obj.full_name, obj.phone, obj.national_code, course=course_obj
+                )
+                if resolved:
+                    if not resolved.has_usable_password():
+                        fallback_pw = student_password or obj.national_code or obj.phone
+                        if fallback_pw:
+                            resolved.set_password(fallback_pw)
+                            resolved.save(update_fields=["password"])
+                    obj.student = resolved
+
+            if obj.base_amount == 0 and obj.course_id:
+                c = Course.objects.filter(pk=obj.course_id).first()
+                if c:
+                    obj.base_amount = c.fee
+            obj.final_amount = max(0, int(obj.base_amount or 0) - int(obj.discount_amount or 0))
+            obj.full_clean()
+            obj.save()
+            if obj.status == "approved" and obj.course_id and obj.student_id:
+                Attendance.objects.get_or_create(
+                    course_id=obj.course_id,
+                    student_id=obj.student_id,
+                    date=timezone.localdate(),
+                    defaults={"status": "present"},
+                )
         return obj
 
     def to_dict(self, e):
@@ -1214,6 +1445,7 @@ class EnrollmentRes(Resource):
             "course": e.course_id,
             "course_title": e.course.title if e.course else "",
             "student": e.student_id,
+            "student_username": e.student.username if e.student else "",
             "full_name": full_name,
             "national_code": national_code,
             "phone": phone,
@@ -1239,9 +1471,75 @@ class InstructorRes(Resource):
     writable = ("full_name", "specialty", "phone", "employment_type", "bio", "is_active")
 
     def queryset(self):
-        return Instructor.objects.filter(is_deleted=False).annotate(
-            course_count=Count("courses", filter=Q(courses__is_deleted=False), distinct=True)
+        return (
+            Instructor.objects.filter(is_deleted=False)
+            .select_related("user")
+            .annotate(
+                course_count=Count("courses", filter=Q(courses__is_deleted=False), distinct=True)
+            )
         )
+
+    def save(self, obj, data):
+        self.assign(obj, data)
+        if obj.phone:
+            obj.phone = normalize_digits(obj.phone)[:20]
+
+        username = str(data.get("username") or "").strip()
+        password = str(data.get("password") or "")
+        creating_inst = obj.pk is None
+
+        errors = {}
+        linked_user = obj.user if obj.user_id else None
+
+        if username:
+            if not USERNAME_RE.match(username):
+                errors["username"] = "نام کاربری مربی باید ۳ تا ۲۴ کاراکتر انگلیسی، عدد یا زیرخط باشد."
+            else:
+                dup_qs = User.objects.filter(username__iexact=username)
+                if linked_user:
+                    dup_qs = dup_qs.exclude(pk=linked_user.pk)
+                if dup_qs.exists():
+                    errors["username"] = "این نام کاربری قبلاً در سامانه ثبت شده است."
+        elif creating_inst and password:
+            errors["username"] = "برای ایجاد حساب ورود مربی، وارد کردن نام کاربری الزامی است."
+
+        if password:
+            try:
+                validate_password(password, linked_user or User(username=username))
+            except ValidationError as exc:
+                errors["password"] = " ".join(exc.messages)
+        elif username and not linked_user:
+            errors["password"] = "برای ساخت حساب کاربری جدید مربی، وارد کردن رمز عبور الزامی است."
+
+        if errors:
+            raise ValidationError(errors)
+
+        obj.full_clean()
+        with transaction.atomic():
+            if username or linked_user:
+                if linked_user is None:
+                    linked_user = User(username=username, is_staff=True, is_active=obj.is_active)
+                    linked_user.set_password(password)
+                    linked_user.save()
+                else:
+                    if username and linked_user.username != username:
+                        linked_user.username = username
+                    if password:
+                        linked_user.set_password(password)
+                    linked_user.is_staff = True
+                    linked_user.is_active = obj.is_active
+                    linked_user.save()
+                prof, _ = Profile.objects.get_or_create(user=linked_user)
+                prof.full_name = obj.full_name[:120]
+                if obj.phone:
+                    prof.phone = obj.phone[:20]
+                # نقش مربی را تنظیم کن (مگر اینکه کاربر قبلاً مدیر یا مسئول ناحیه باشد)
+                if normalize_access_level(prof.access_level) not in ("district1_admin_expert", "kanon_manager"):
+                    prof.access_level = "instructor"
+                prof.save()
+                obj.user = linked_user
+            obj.save()
+        return obj
 
     def to_dict(self, i):
         count = getattr(i, "course_count", None)
@@ -1250,6 +1548,8 @@ class InstructorRes(Resource):
         emp_labels = dict(Instructor.EMPLOYMENT_TYPES)
         return {
             "id": i.id,
+            "user_id": i.user_id,
+            "username": i.user.username if (i.user_id and i.user) else "",
             "full_name": i.full_name,
             "specialty": i.specialty,
             "phone": i.phone,
@@ -1510,7 +1810,7 @@ def resource_list(request, name):
     data = body_of(request)
     if data is None:
         return err("درخواست نامعتبر است.")
-    if name in ("bookings", "stays", "enrollments") and str(data.get("status") or "").strip() in ("approved", "awaiting_contract", "awaiting_payment") and not has_permission(request.user, "final_approve"):
+    if name in ("bookings", "stays") and str(data.get("status") or "").strip() in ("approved", "awaiting_contract", "awaiting_payment") and not has_permission(request.user, "final_approve"):
         return err("تأیید نهایی رزروها و ثبت‌نام‌ها منحصراً بر عهده مدیر کانون است.", 403)
     try:
         obj = res.save(res.model(), data)
@@ -1606,7 +1906,7 @@ def _apply_user(user, data, creating, actor=None):
     if not requested_level and creating:
         requested_level = "expert"
     if requested_level and requested_level not in valid_levels:
-        raise ValidationError({"access_level": "نقش انتخاب‌شده معتبر نیست. نقش‌های مجاز: مسئول ناحیه ۱، مدیر کانون، کارشناس کانون."})
+        raise ValidationError({"access_level": "نقش انتخاب‌شده معتبر نیست. نقش‌های مجاز: مسئول ناحیه ۱، مدیر کانون، کارشناس کانون، مربی کانون."})
 
     if requested_level in valid_levels:
         if actor and not has_permission(actor, "manage_roles"):
@@ -1615,7 +1915,7 @@ def _apply_user(user, data, creating, actor=None):
             allowed_roles = get_assignable_roles(actor)
             if requested_level not in allowed_roles:
                 if is_kanon_manager(actor):
-                    raise ValidationError({"access_level": "مدیر کانون صرفاً مجاز به تعریف یا تغییر نقش «کارشناس کانون» است؛ تعیین نقش مدیر کانون و مسئول ناحیه بر عهده مسئول ناحیه ۱ می‌باشد."})
+                    raise ValidationError({"access_level": "مدیر کانون صرفاً مجاز به تعریف یا تغییر نقش «کارشناس کانون» و «مربی کانون» است؛ تعیین نقش مدیر کانون و مسئول ناحیه بر عهده مسئول ناحیه ۱ می‌باشد."})
                 raise ValidationError({"access_level": "مجاز به تخصیص این نقش کاربری نیستید."})
         user.is_staff = requested_level in DASHBOARD_ROLES
         # اگر نقش کاربر دیگری از مسئول ناحیه ۱ به مدیر کانون یا کارشناس تغییر کرد، پرچم is_superuser را هم بردار
@@ -1636,6 +1936,17 @@ def _apply_user(user, data, creating, actor=None):
         if requested_level in valid_levels:
             profile.access_level = requested_level
         profile.save()
+        if normalize_access_level(profile.access_level) == "instructor":
+            inst = Instructor.objects.filter(user=user, is_deleted=False).first()
+            if not inst:
+                inst = _resolve_instructor_for_user(user)
+            if not inst:
+                Instructor.objects.create(
+                    user=user,
+                    full_name=(profile.full_name or user.username)[:120],
+                    phone=(profile.phone or "")[:20],
+                    is_active=user.is_active,
+                )
 
 
 @perm_required("manage_roles")
@@ -1717,7 +2028,7 @@ def course_enrollments(request, pk):
     except Course.DoesNotExist:
         return err("دوره پیدا نشد.", 404)
     if request.method == "GET":
-        ids = list(course.enrollments.filter(is_deleted=False).exclude(status="rejected").values_list("student_id", flat=True))
+        ids = list(course.enrollments.filter(is_deleted=False, status="approved").values_list("student_id", flat=True))
         return JsonResponse({"student_ids": ids})
     data = body_of(request)
     ids = data.get("student_ids") if data else None
@@ -1758,6 +2069,119 @@ def course_enrollments(request, pk):
     return JsonResponse({"student_ids": sorted(valid.keys())})
 
 
+@perm_required("instructor_panel")
+@require_http_methods(["GET"])
+def instructor_courses_view(request):
+    """پنل اختصاصی مربی: صرفاً دوره‌های منتسب به مربی واردشده به‌همراه فهرست دانش‌آموزان تاییدشده و آمار حضور."""
+    inst = _resolve_instructor_for_user(request.user)
+    if not inst:
+        return JsonResponse({
+            "instructor": None,
+            "summary": {
+                "total_courses": 0,
+                "active_courses": 0,
+                "total_students": 0,
+                "total_sessions": 0,
+                "attendance_rate": None,
+            },
+            "courses": [],
+            "message": "هنوز پروفایل مربی به این حساب کاربری متصل نشده است. لطفاً از مدیر کانون بخواهید حساب شما را در بخش «مدیریت مربیان» متصل کند.",
+        })
+
+    courses_qs = (
+        Course.objects.filter(instructor=inst, is_deleted=False)
+        .order_by("-is_active", "title")
+    )
+    courses_data = []
+    total_students = 0
+    total_sessions = 0
+    all_marks = 0
+    all_came = 0
+
+    for c in courses_qs:
+        enrs = (
+            Enrollment.objects.filter(course=c, is_deleted=False, status="approved")
+            .select_related("student", "student__profile")
+            .order_by("full_name", "id")
+        )
+        att_qs = Attendance.objects.filter(course=c)
+        c_sessions = att_qs.values("date").distinct().count()
+        c_marks = att_qs.count()
+        c_came = att_qs.filter(status__in=("present", "late")).count()
+        all_marks += c_marks
+        all_came += c_came
+        total_sessions += c_sessions
+
+        # آمار حضور هر دانش‌آموز در این دوره
+        per_student = {}
+        for row in att_qs.values("student_id", "status"):
+            st_map = per_student.setdefault(row["student_id"], {"present": 0, "late": 0, "absent": 0})
+            if row["status"] in st_map:
+                st_map[row["status"]] += 1
+
+        students_list = []
+        for enr in enrs:
+            s = enr.student
+            p = getattr(s, "profile", None) if s else None
+            name = enr.full_name or (p.full_name if p and p.full_name else (s.username if s else ""))
+            st_stats = per_student.get(s.id, {"present": 0, "late": 0, "absent": 0}) if s else {"present": 0, "late": 0, "absent": 0}
+            students_list.append({
+                "student_id": s.id if s else None,
+                "enrollment_id": enr.id,
+                "full_name": name,
+                "national_code": enr.national_code or (getattr(p, "national_code", "") if p else ""),
+                "phone": enr.phone or (p.phone if p else ""),
+                "grade": enr.grade or "",
+                "school_name": enr.school_name or "",
+                "enrolled_at_jalali": format_jalali(enr.created_at.date()) if enr.created_at else "",
+                "present_count": st_stats["present"],
+                "late_count": st_stats["late"],
+                "absent_count": st_stats["absent"],
+            })
+
+        total_students += len(students_list)
+        courses_data.append({
+            "id": c.id,
+            "title": c.title,
+            "description": c.description,
+            "category": c.category,
+            "level": c.level,
+            "delivery_mode": c.delivery_mode,
+            "capacity": c.capacity,
+            "fee": c.fee,
+            "course_status": c.course_status,
+            "is_active": c.is_active,
+            "start_date": c.start_date.isoformat() if c.start_date else "",
+            "start_date_jalali": format_jalali(c.start_date) if c.start_date else "",
+            "end_date": c.end_date.isoformat() if c.end_date else "",
+            "end_date_jalali": format_jalali(c.end_date) if c.end_date else "",
+            "enrolled": len(students_list),
+            "sessions_held": c_sessions,
+            "attendance_rate": round(c_came * 100 / c_marks) if c_marks else None,
+            "students": students_list,
+        })
+
+    emp_labels = dict(Instructor.EMPLOYMENT_TYPES)
+    return JsonResponse({
+        "instructor": {
+            "id": inst.id,
+            "full_name": inst.full_name,
+            "specialty": inst.specialty or "",
+            "phone": inst.phone or "",
+            "employment_type": inst.employment_type,
+            "employment_type_label": emp_labels.get(inst.employment_type, "مربی قراردادی"),
+        },
+        "summary": {
+            "total_courses": len(courses_data),
+            "active_courses": sum(1 for c in courses_data if c["is_active"] and c["course_status"] == "active"),
+            "total_students": total_students,
+            "total_sessions": total_sessions,
+            "attendance_rate": round(all_came * 100 / all_marks) if all_marks else None,
+        },
+        "courses": courses_data,
+    })
+
+
 @perm_required("attendance")
 @require_http_methods(["GET", "POST"])
 def attendance_view(request):
@@ -1766,16 +2190,19 @@ def attendance_view(request):
         if not course_id or not day:
             return err("دوره و تاریخ لازم است.")
         try:
-            course = Course.objects.get(pk=int(course_id))
+            course = Course.objects.get(pk=int(course_id), is_deleted=False)
         except (Course.DoesNotExist, ValueError):
             return err("دوره پیدا نشد.", 404)
+        if is_instructor(request.user):
+            inst = _resolve_instructor_for_user(request.user)
+            if not inst or course.instructor_id != inst.id:
+                return err("شما فقط مجاز به مشاهده و ثبت حضور و غیاب دوره‌های خودتان هستید.", 403)
         saved = dict(
             Attendance.objects.filter(course=course, date=day)
             .values_list("student_id", "status")
         )
         enrollments = (
-            Enrollment.objects.filter(course=course, is_deleted=False)
-            .exclude(status="rejected")
+            Enrollment.objects.filter(course=course, is_deleted=False, status="approved")
             .select_related("student", "student__profile")
         )
         records = []
@@ -1811,11 +2238,16 @@ def attendance_view(request):
     if not day or not isinstance(records, list):
         return err("اطلاعات نامعتبر است.")
     try:
-        course = Course.objects.get(pk=int(data.get("course")))
+        course = Course.objects.get(pk=int(data.get("course")), is_deleted=False)
     except (Course.DoesNotExist, TypeError, ValueError):
         return err("دوره پیدا نشد.", 404)
+    if is_instructor(request.user):
+        inst = _resolve_instructor_for_user(request.user)
+        if not inst or course.instructor_id != inst.id:
+            return err("شما فقط مجاز به ثبت حضور و غیاب برای دوره‌های خودتان هستید.", 403)
     allowed = {s for s, _ in Attendance.STATUSES}
-    enrolled = set(course.enrollments.filter(is_deleted=False).exclude(status="rejected").values_list("student_id", flat=True))
+    enrolled = set(course.enrollments.filter(is_deleted=False, status="approved").values_list("student_id", flat=True))
+    saved_count = 0
     with transaction.atomic():
         for r in records:
             if (not isinstance(r, dict) or r.get("status") not in allowed
@@ -1827,4 +2259,12 @@ def attendance_view(request):
                 date=day,
                 defaults={"status": r["status"]},
             )
-    return JsonResponse({"ok": True})
+            saved_count += 1
+    _log_activity(
+        request.user,
+        "save_attendance",
+        "attendance",
+        course.id,
+        f"ثبت حضور و غیاب دوره «{course.title}» ({format_jalali(day)} — {saved_count} نفر)",
+    )
+    return JsonResponse({"ok": True, "saved_count": saved_count})

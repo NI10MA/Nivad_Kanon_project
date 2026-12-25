@@ -1,13 +1,14 @@
 """Role-Based Access Control (RBAC) for Nivad Kanon Dashboard.
 
-سلسله‌مراتب سه نقش سازمانی پنل مدیریت:
+سلسله‌مراتب نقش‌های سازمانی پنل مدیریت و پنل مربی:
 1) district1_admin_expert (مسئول ناحیه ۱ / کارشناس اداری ناحیه ۱): بالاترین سطح نظارتی و نقش اولیه سامانه (Superuser)؛
-   تعیین و مدیریت نقش‌های مدیر کانون و کارشناس کانون، دسترسی کامل به تمام گزارشات عملکردی و مالی و عملکرد مربیان،
+   تعیین و مدیریت نقش‌های مدیر کانون، کارشناس کانون و مربی، دسترسی کامل به تمام گزارشات عملکردی و مالی و عملکرد مربیان،
    مشاهده نظارتی (فقط خواندنی) عملیات اجرایی، و تنها نقش مجاز برای تأیید تخفیف‌های بیش از ۲۰٪.
 2) kanon_manager (مدیر کانون): بالاترین اختیارات اجرایی کانون؛ تأیید نهایی رزروها و قراردادها، مدیریت کامل مالی و پوز محلی،
-   قسط‌بندی، اعمال و تأیید تخفیف مستقیم تا سقف ۲۰٪، قرارداد مربیان، حذف سوابق، و تعریف/تغییر نقش «فقط کارشناس کانون».
+   قسط‌بندی، اعمال و تأیید تخفیف مستقیم تا سقف ۲۰٪، قرارداد مربیان، حذف سوابق، و تعریف/تغییر نقش «کارشناس کانون» و «مربی کانون».
 3) expert (کارشناس کانون): عملیات اجرایی روزمره؛ بدون دسترسی به تعیین/تغییر نقش کاربران، بدون دسترسی به عملیات مالی/پوز/اقساط/قرارداد مربیان
    و بدون تأیید نهایی رزروها و قراردادها.
+4) instructor (مربی کانون): پنل اختصاصی مربی؛ صرفاً مشاهده دوره‌های منتسب به خود، لیست دانش‌آموزان تاییدشده و ثبت/ویرایش حضور و غیاب کلاس‌های خود.
 """
 
 MAX_MANAGER_DISCOUNT_PERCENT = 20
@@ -17,17 +18,19 @@ ACCESS_LEVELS = [
     ("district1_admin_expert", "مسئول ناحیه ۱ (کارشناس اداری ناحیه ۱)"),
     ("kanon_manager", "مدیر کانون"),
     ("expert", "کارشناس کانون"),
+    ("instructor", "مربی کانون"),
 ]
 
 PROFILE_ACCESS_CHOICES = ACCESS_LEVELS + [("student", "دانش‌آموز / کاربر سایت")]
 
-DASHBOARD_ROLES = {"district1_admin_expert", "kanon_manager", "expert"}
+DASHBOARD_ROLES = {"district1_admin_expert", "kanon_manager", "expert", "instructor"}
 
 ROLE_SORT_ORDER = {
     "district1_admin_expert": 1,
     "kanon_manager": 2,
     "expert": 3,
-    "student": 4,
+    "instructor": 4,
+    "student": 5,
 }
 
 # نگاشت سازگاری برای نقش‌های قبلی موجود در دیتابیس
@@ -41,6 +44,8 @@ LEGACY_ROLE_MAP = {
     "operator": "expert",
     "kanon_manager": "kanon_manager",
     "expert": "expert",
+    "instructor": "instructor",
+    "teacher": "instructor",
     "student": "student",
 }
 
@@ -111,6 +116,10 @@ ROLE_PERMISSIONS = {
         "reports",
         "sms",
     },
+    "instructor": {
+        "instructor_panel",
+        "attendance",
+    },
     "student": set(),
 }
 
@@ -150,13 +159,17 @@ def is_district_higher_authority(user) -> bool:
     return get_user_access_level(user) == "district1_admin_expert"
 
 
+def is_instructor(user) -> bool:
+    return get_user_access_level(user) == "instructor"
+
+
 def get_assignable_roles(actor) -> list:
     """نقش‌هایی که کاربر فعلی مجاز به تعریف یا تخصیص آن‌ها است."""
     level = get_user_access_level(actor)
     if level == "district1_admin_expert":
-        return ["district1_admin_expert", "kanon_manager", "expert"]
+        return ["district1_admin_expert", "kanon_manager", "expert", "instructor"]
     if level == "kanon_manager":
-        return ["expert"]
+        return ["expert", "instructor"]
     return []
 
 
@@ -167,8 +180,8 @@ def can_manage_target_user(actor, target_user) -> bool:
     if actor_level == "district1_admin_expert":
         return True
     if actor_level == "kanon_manager":
-        # مدیر کانون فقط می‌تواند کارشناس کانون را مدیریت کند (نه مسئول ناحیه و نه مدیر کانون دیگر)
-        return target_level == "expert" and not getattr(target_user, "is_superuser", False)
+        # مدیر کانون فقط می‌تواند کارشناس کانون و مربی را مدیریت کند (نه مسئول ناحیه و نه مدیر کانون دیگر)
+        return target_level in ("expert", "instructor") and not getattr(target_user, "is_superuser", False)
     return False
 
 

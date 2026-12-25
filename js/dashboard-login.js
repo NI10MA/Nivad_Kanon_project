@@ -221,14 +221,16 @@
     if (prevMonth) prevMonth.addEventListener("click", () => changeMonth(-1));
     if (nextMonth) nextMonth.addEventListener("click", () => changeMonth(1));
 
-    function renderEnrolledCourses(enrollments) {
+    function renderEnrolledCourses(enrollments, pendingEnrollments) {
         const edu = (enrollments || []).filter(e => e.category !== "sports");
         const sp = (enrollments || []).filter(e => e.category === "sports");
+        const pendingEdu = (pendingEnrollments || []).filter(e => e.category !== "sports");
+        const pendingSp = (pendingEnrollments || []).filter(e => e.category === "sports");
 
-        const renderGroup = (host, items, emptyText) => {
+        const renderGroup = (host, items, pendingItems, emptyText) => {
             if (!host) return;
             host.replaceChildren();
-            if (!items.length) {
+            if (!items.length && (!pendingItems || !pendingItems.length)) {
                 const span = document.createElement("span");
                 span.className = "enrolled-empty";
                 span.textContent = emptyText;
@@ -242,16 +244,29 @@
                 badge.innerHTML = `<i class="fa-solid ${pickCourseIcon(item)}"></i> <strong>${item.title}</strong> <small>(${mode}${item.instructor ? ` · ${item.instructor}` : ""})</small>`;
                 host.appendChild(badge);
             });
+            (pendingItems || []).forEach(item => {
+                const badge = document.createElement("span");
+                badge.className = "enrolled-tag";
+                badge.style.borderColor = "#d97706";
+                badge.style.background = "rgba(217, 119, 6, 0.14)";
+                const payLink = item.payment_url
+                    ? ` · <a href="${item.payment_url}" style="color:#f5d76e;text-decoration:underline;font-weight:700">تکمیل پرداخت</a>`
+                    : "";
+                badge.innerHTML = `<i class="fa-solid fa-clock"></i> <strong>${item.title}</strong> <small>(در انتظار پرداخت${payLink})</small>`;
+                host.appendChild(badge);
+            });
         };
 
         renderGroup(
             enrolledEducationalList,
             edu,
+            pendingEdu,
             currentUser ? "هنوز در دوره آموزشی ثبت‌نام نکرده‌اید." : "برای مشاهده دوره‌های ثبت‌نامی خود وارد حساب شوید."
         );
         renderGroup(
             enrolledSportsList,
             sp,
+            pendingSp,
             currentUser ? "هنوز در دوره ورزشی ثبت‌نام نکرده‌اید." : "برای مشاهده دوره‌های ورزشی خود وارد حساب شوید."
         );
     }
@@ -301,7 +316,7 @@
                     attendanceByIsoDate = data.attendance_by_date || {};
                     attendanceRecords = data.attendance_records || [];
 
-                    renderEnrolledCourses(enrollments);
+                    renderEnrolledCourses(enrollments, data.pending_enrollments || []);
                     renderCalendar();
                     return;
                 }
@@ -376,11 +391,14 @@
             const name = document.createElement("span");
             name.className = "course-option__name";
             const rem = Math.max(0, Number(course.capacity || 0) - Number(course.enrolled || 0));
+            const feePart = Number(course.fee) > 0
+                ? ` · شهریه: ${persianNumberFormatter.format(course.fee)} تومان`
+                : " · رایگان";
             const subText = isAlreadyEnrolled
-                ? " (ثبت‌نام شده)"
+                ? " (ثبت‌نام قطعی شده)"
                 : isFull
                     ? " (ظرفیت تکمیل)"
-                    : ` (ظرفیت خالی: ${persianNumberFormatter.format(rem)})`;
+                    : ` (ظرفیت خالی: ${persianNumberFormatter.format(rem)}${feePart})`;
             name.textContent = `${course.title}${subText}`;
 
             const check = document.createElement("span");
@@ -425,7 +443,7 @@
             courseModalIcon.className = isSports ? "fa-solid fa-dumbbell" : "fa-solid fa-book-open";
         }
         if (courseModalFeedback) {
-            courseModalFeedback.textContent = "پس از ثبت نهایی، دوره‌های انتخابی به لیست دوره‌های شما و لیست حضور و غیاب کلاس در پنل مدیریت اضافه می‌شوند.";
+            courseModalFeedback.textContent = "برای دوره‌های دارای شهریه، ابتدا به درگاه پرداخت منتقل می‌شوید و پس از پرداخت موفق، ثبت‌نام نهایی و نام شما وارد لیست دوره مربی می‌شود.";
             courseModalFeedback.style.color = "";
         }
 
@@ -503,6 +521,10 @@
                 if (courseModalFeedback) {
                     courseModalFeedback.textContent = result.message || "ثبت‌نام با موفقیت انجام شد.";
                     courseModalFeedback.style.color = "#1f8a5b";
+                }
+                if (result.requires_payment && result.payment_url) {
+                    setTimeout(() => { window.location.href = result.payment_url; }, 700);
+                    return;
                 }
                 await loadDashboardData();
                 renderCourseOptions(currentCourseType);

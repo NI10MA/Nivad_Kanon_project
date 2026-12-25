@@ -43,8 +43,10 @@ const LABELS = {
   role: { admin: "مدیر", student: "کاربر" },
   access_level: {
     kanon_manager: "مدیر کانون",
-    district1_admin_expert: "کارشناس اداری ناحیه ۱",
+    district1_admin_expert: "مسئول ناحیه ۱ (کارشناس اداری ناحیه ۱)",
     expert: "کارشناس کانون",
+    instructor: "مربی کانون",
+    student: "دانش‌آموز / کاربر سایت",
   },
   gender: { male: "پسران", female: "دختران", mixed: "مختلط / خانواده", family: "خانواده / مختلط" },
   room_type: { dorm: "اتاق خوابگاهی گروهی", suite: "سوئیت اختصاصی", vip: "اتاق ویژه مهمان" },
@@ -109,6 +111,7 @@ let currentUser = null;
 
 function hasPerm(perm) {
   if (!currentUser) return false;
+  if (perm === "instructor_panel") return currentUser.access_level === "instructor";
   if (perm === "read_only_oversight") return currentUser.access_level === "district1_admin_expert";
   if (currentUser.access_level === "kanon_manager") return true;
   if (Array.isArray(currentUser.permissions)) return currentUser.permissions.includes(perm);
@@ -290,19 +293,33 @@ const statusBadge = (s, map = LABELS.status) => {
 
 async function crud(host, cfg) {
   let rows = [], q = "";
-  const isReadOnly = Boolean(currentUser && currentUser.access_level === "district1_admin_expert");
+  let activeTab = (cfg.tabs && cfg.tabs.length) ? cfg.tabs[0].id : null;
+  const isDistrict1 = Boolean(currentUser && currentUser.access_level === "district1_admin_expert");
+  const isReadOnly = isDistrict1 && !cfg.allowForDistrict1;
   const canCreate = !isReadOnly && cfg.allowCreate !== false;
   const canEdit = !isReadOnly && cfg.allowEdit !== false;
-  const canDel = !isReadOnly && cfg.allowDelete !== false && hasPerm("delete_records");
+  const canDel = !isReadOnly && cfg.allowDelete !== false && (hasPerm("delete_records") || (isDistrict1 && Boolean(cfg.allowForDistrict1)));
   const reload = async () => { rows = await api.list(cfg.res); draw(); };
   const matches = r => !q || cfg.searchKeys.some(k => String(r[k] == null ? "" : r[k]).toLowerCase().includes(q));
 
   function draw() {
-    const shown = rows.filter(matches);
+    let tabFiltered = rows;
+    if (cfg.tabs && cfg.tabs.length) {
+      host.querySelectorAll("[data-crud-tab]").forEach(btn => {
+        const t = cfg.tabs.find(x => x.id === btn.dataset.crudTab);
+        if (!t) return;
+        const cnt = rows.filter(t.filter).length;
+        btn.setAttribute("aria-selected", String(t.id === activeTab));
+        btn.textContent = `${t.label} (${fa(cnt)})`;
+      });
+      const curTab = cfg.tabs.find(x => x.id === activeTab);
+      if (curTab) tabFiltered = rows.filter(curTab.filter);
+    }
+    const shown = tabFiltered.filter(matches);
     $(".crud-body", host).innerHTML = tableHTML(cfg.columns, shown, r =>
       (cfg.extraActions ? cfg.extraActions(r) : "") +
-      (canEdit ? `<button class="btn btn--sm" data-act="edit" type="button">ویرایش</button>` : "") +
-      (canDel ? ` <button class="btn btn--sm btn--danger" data-act="del" type="button">حذف</button>` : "")
+      (canEdit && (!cfg.canEditRow || cfg.canEditRow(r)) ? `<button class="btn btn--sm" data-act="edit" type="button">ویرایش</button>` : "") +
+      (canDel && (!cfg.canDeleteRow || cfg.canDeleteRow(r)) ? ` <button class="btn btn--sm btn--danger" data-act="del" type="button">حذف</button>` : "")
     );
     $(".crud-count", host).textContent = fa(shown.length) + " مورد";
   }
@@ -326,9 +343,21 @@ async function crud(host, cfg) {
     });
   }
 
+  const tabsBar = (cfg.tabs && cfg.tabs.length)
+    ? `<div class="tabs" role="tablist" style="margin-bottom:12px">${cfg.tabs.map((t, i) => `<button class="tab" role="tab" type="button" data-crud-tab="${esc(t.id)}" aria-selected="${i === 0 ? "true" : "false"}">${esc(t.label)}</button>`).join("")}</div>`
+    : "";
   host.innerHTML =
+    tabsBar +
     `<div class="toolbar"><input class="search" type="search" placeholder="جستجو…" aria-label="جستجو"><span class="muted crud-count"></span><span class="spacer"></span>` +
     `${!canCreate ? "" : `<button class="btn btn--primary" data-add type="button">+ ${esc(cfg.addLabel)}</button>`}</div><div class="crud-body"></div>`;
+  if (cfg.tabs && cfg.tabs.length) {
+    host.querySelectorAll("[data-crud-tab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.dataset.crudTab;
+        draw();
+      });
+    });
+  }
   $(".search", host).addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); draw(); });
   const addButton = $("[data-add]", host);
   if (addButton) addButton.onclick = () => openForm(null).catch(e => toast(e.message, true));
@@ -342,8 +371,8 @@ async function crud(host, cfg) {
       if (btn.dataset.act === "edit") await openForm(row);
       else if (btn.dataset.act === "del") {
         if (await confirmBox(cfg.deleteMessage(row))) {
-          await api.remove(cfg.res, id);
-          toast("رکورد حذف شد (سابقه در گزارش‌های آرشیوی حفظ می‌شود).");
+          const resDel = await api.remove(cfg.res, id, cfg.res === "users" ? { hard: 1 } : undefined);
+          toast((resDel && resDel.message) || (cfg.res === "users" ? "کاربر با موفقیت حذف شد." : "رکورد حذف شد (سابقه در گزارش‌های آرشیوی حفظ می‌شود)."));
           await reload();
         }
       } else if (cfg.onAction) await cfg.onAction(btn.dataset.act, row, reload);
@@ -358,6 +387,7 @@ async function crud(host, cfg) {
 /* ───────────── icons & views (1-to-1 with backend/core/permissions.py) ───────────── */
 const ICONS = {
   overview: '<path d="M3 12 12 3l9 9M5 10v10h5v-6h4v6h5V10"/>',
+  instructor_courses: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6"/>',
   courses: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6"/>',
   enrollments: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"/>',
@@ -375,6 +405,7 @@ const ICONS = {
 
 const VIEWS = [
   { id: "overview", title: "نمای کلی", perm: "overview", render: viewOverview },
+  { id: "instructor_courses", title: "دوره‌های من", perm: "instructor_panel", render: viewInstructorCourses },
   { id: "courses", title: "مدیریت دوره‌ها", perm: "courses", render: viewCourses },
   { id: "enrollments", title: "ثبت‌نام‌های دوره", perm: "enrollments", render: viewEnrollments },
   { id: "attendance", title: "حضور و غیاب", perm: "attendance", render: viewAttendance },
@@ -588,7 +619,7 @@ async function viewBookings(host) {
           (r.contract_url ? `<div style="margin-top:4px"><a href="${esc(r.contract_url)}" target="_blank" rel="noopener" style="font-size:11px;color:#1d4ed8">مشاهده قرارداد ↗</a></div>` : ""),
       },
     ],
-    fields: () => {
+    fields: editing => {
       const f = [
         {
           name: "hall", label: "نوع سالن", type: "select", required: true, options: [
@@ -833,14 +864,14 @@ async function viewEnrollments(host) {
 
   await crud(host, {
     res: "enrollments", addLabel: "ثبت‌نام جدید", addTitle: "ثبت‌نام دانش‌آموز در دوره", editTitle: "بررسی و ویرایش ثبت‌نام دوره",
-    searchKeys: ["full_name", "national_code", "phone", "course_title", "school_name", "grade"],
+    searchKeys: ["full_name", "student_username", "national_code", "phone", "course_title", "school_name", "grade"],
     columns: [
-      { label: "دانش‌آموز", cell: r => `<strong>${esc(r.full_name || "—")}</strong><div class="muted" style="font-size:12px">${r.national_code ? `کد ملی: ${esc(r.national_code)}` : ""}</div>` },
+      { label: "دانش‌آموز", cell: r => `<strong>${esc(r.full_name || "—")}</strong><div class="muted" style="font-size:12px">${r.student_username ? `<span dir="ltr">@${esc(r.student_username)}</span>` : ""}${r.student_username && r.national_code ? " · " : ""}${r.national_code ? `کد ملی: ${esc(r.national_code)}` : ""}</div>` },
       { label: "دوره انتخابی", cell: r => `<strong>${esc(r.course_title)}</strong>` },
       { label: "مدرسه / پایه", cell: r => `${esc(r.school_name || "—")}<div class="muted" style="font-size:12px">${esc(r.grade || "")}</div>` },
       { label: "شماره تماس والدین", cell: r => `<span class="num" dir="ltr">${esc(r.phone || "—")}</span>` },
       { label: "تاریخ ثبت (شمسی)", cell: r => esc(r.created_at_jalali || faDate(r.created_at)) },
-      { label: "وضعیت", cell: r => statusBadge(r.status) },
+      { label: "وضعیت ثبت‌نام / پرداخت", cell: r => `${statusBadge(r.status)} <div class="muted" style="font-size:11px;margin-top:3px">${esc(LABELS.payment_status[r.payment_status] || r.payment_status || "")}</div>` },
     ],
     fields: () => {
       const f = [{ name: "course", label: "دوره", type: "select", required: true, options: courseOpts }];
@@ -916,7 +947,55 @@ async function viewEnrollments(host) {
             return "";
           },
         },
-        { name: "status", label: "وضعیت ثبت‌نام", type: "select", required: true, options: [{ value: "approved", label: "تأیید شده" }, { value: "pending", label: "در انتظار بررسی" }, { value: "rejected", label: "رد شده" }] },
+        {
+          name: "student_username",
+          label: "نام کاربری پنل دانش‌آموز",
+          required: false,
+          ltr: true,
+          maxlength: 24,
+          hint: "برای ورود دانش‌آموز به پنل کاربری (فقط حروف انگلیسی، عدد و زیرخط؛ ۳ تا ۲۴ کاراکتر)",
+          validate: (v, form) => {
+            const hasSelectedExisting = Boolean(form && form.elements.student && form.elements.student.value);
+            if (!v) {
+              if (!editing && !hasSelectedExisting) {
+                return "وارد کردن نام کاربری پنل دانش‌آموز الزامی است.";
+              }
+              return "";
+            }
+            if (!/^[A-Za-z0-9_]{3,24}$/.test(v)) {
+              return "نام کاربری باید ۳ تا ۲۴ کاراکتر و شامل حروف انگلیسی، عدد یا زیرخط باشد.";
+            }
+            return "";
+          },
+        },
+        {
+          name: "student_password",
+          label: editing ? "رمز عبور جدید دانش‌آموز" : "رمز عبور پنل دانش‌آموز",
+          type: "password",
+          required: false,
+          ltr: true,
+          maxlength: 128,
+          hint: editing
+            ? "خالی بگذارید تا تغییر نکند. حداقل ۸ کاراکتر انگلیسی."
+            : "برای ورود دانش‌آموز به پنل کاربری (حداقل ۸ کاراکتر انگلیسی؛ اگر دانش‌آموز قبلاً حساب دارد می‌توانید خالی بگذارید).",
+          validate: (v, form) => {
+            const hasSelectedExisting = Boolean(form && form.elements.student && form.elements.student.value);
+            if (!v) {
+              if (!editing && !hasSelectedExisting) {
+                return "وارد کردن رمز عبور برای حساب کاربری دانش‌آموز الزامی است.";
+              }
+              return "";
+            }
+            if (v.length < 8) {
+              return "رمز عبور باید حداقل ۸ کاراکتر داشته باشد.";
+            }
+            if (/[^\x21-\x7E]/.test(v)) {
+              return "رمز عبور فقط باید شامل حروف و کاراکترهای انگلیسی باشد.";
+            }
+            return "";
+          },
+        },
+        { name: "status", label: "وضعیت ثبت‌نام", type: "select", required: true, options: [{ value: "approved", label: "تأیید و نهایی شده (حضوری / پرداخت‌شده)" }, { value: "awaiting_payment", label: "در انتظار پرداخت آنلاین" }, { value: "pending", label: "در انتظار بررسی" }, { value: "rejected", label: "رد شده" }] },
         { name: "note", label: "توضیحات", type: "textarea", full: true },
       );
       return f;
@@ -949,11 +1028,55 @@ async function viewEnrollments(host) {
           form.elements.national_code.value = u.national_code;
         }
 
+        if (u.username && form.elements.student_username) {
+          form.elements.student_username.value = u.username;
+        }
+
       });
 
     }
 
+    const stuUser = form.elements.student_username;
+    if (stuUser) {
+      stuUser.setAttribute("dir", "ltr");
+      stuUser.setAttribute("autocomplete", "username");
+      stuUser.addEventListener("input", () => {
+        stuUser.value = stuUser.value.replace(/[^A-Za-z0-9_]/g, "");
+      });
+    }
+
+    const stuPass = form.elements.student_password;
+    if (stuPass) {
+      stuPass.setAttribute("dir", "ltr");
+      stuPass.setAttribute("autocomplete", "new-password");
+      stuPass.addEventListener("input", () => {
+        stuPass.value = stuPass.value.replace(/[^\x21-\x7E]/g, "");
+      });
+      const wrapper = document.createElement("div");
+      wrapper.style.cssText = "position: relative; width: 100%;";
+      stuPass.parentNode.insertBefore(wrapper, stuPass);
+      wrapper.appendChild(stuPass);
+      stuPass.style.paddingRight = "42px";
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.innerHTML = "👁";
+      toggle.setAttribute("aria-label", "نمایش رمز عبور");
+      toggle.title = "نمایش / مخفی کردن رمز عبور";
+      toggle.style.cssText = "position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: none; background: transparent; cursor: pointer; font-size: 17px; padding: 5px; z-index: 2;";
+      toggle.addEventListener("click", () => {
+        const isHidden = stuPass.type === "password";
+        stuPass.type = isHidden ? "text" : "password";
+        toggle.innerHTML = isHidden ? "..." : "👁";
+        toggle.setAttribute("aria-label", isHidden ? "مخفی کردن رمز عبور" : "نمایش رمز عبور");
+      });
+      wrapper.appendChild(toggle);
+    }
+
 },
+    prepare: (p, editing) => {
+      if (!p.student_password) delete p.student_password;
+      if (editing && !p.student_username) delete p.student_username;
+    },
     defaults: { status: "approved" },
     deleteMessage: r => `ثبت‌نام «${r.full_name}» در دوره «${r.course_title}» حذف شود؟`,
     extraActions: () => `<button class="btn btn--sm" data-act="go_attendance" type="button">حضور و غیاب</button> `,
@@ -993,13 +1116,27 @@ async function enrollDialog(course, reload) {
 
 /* — users & EXACT two dashboard roles (مدیر کانون و کارشناس) — */
 function viewUsers(host) {
-  const levelOpts = [
-    { value: "kanon_manager", label: "مدیر کانون (تأیید نهایی، دسترسی کامل مالی، تخفیف، اقساط، قرارداد مربیان و مدیریت نقش‌ها)" },
-    { value: "district1_admin_expert", label: "کارشناس اداری ناحیه ۱ (مسئول بالاتر — دسترسی کامل به تمام گزارشات و تأیید تخفیف بالای ۲۰٪)" },
+  const allLevelOpts = [
+    { value: "district1_admin_expert", label: "مسئول ناحیه ۱ / کارشناس اداری ناحیه ۱ (بالاترین سطح نظارتی و مدیریت نقش‌ها)" },
+    { value: "kanon_manager", label: "مدیر کانون (تأیید نهایی، دسترسی کامل مالی، تخفیف تا ۲۰٪، اقساط، قرارداد مربیان)" },
     { value: "expert", label: "کارشناس کانون (عملیاتی — بدون دسترسی مالی، بدون تغییر نقش و بدون تأیید نهایی)" },
+    { value: "instructor", label: "مربی کانون (پنل اختصاصی مربی — فقط مشاهده دوره‌های خود و ثبت حضور و غیاب)" },
   ];
+  const assignable = Array.isArray(currentUser && currentUser.assignable_roles) && currentUser.assignable_roles.length
+    ? currentUser.assignable_roles
+    : allLevelOpts.map(o => o.value);
+  const levelOpts = allLevelOpts.filter(o => assignable.includes(o.value));
   return crud(host, {
     res: "users", addLabel: "کاربر جدید", addTitle: "کاربر جدید", editTitle: "ویرایش کاربر و نقش",
+    allowForDistrict1: true,
+    tabs: [
+      { id: "managers", label: "مدیران و مسئولان", filter: r => ["district1_admin_expert", "kanon_manager", "expert"].includes(r.access_level) },
+      { id: "instructors", label: "مربیان", filter: r => r.access_level === "instructor" },
+      { id: "students", label: "دانش‌آموزان", filter: r => r.access_level === "student" || (!r.access_level && r.role !== "admin") },
+      { id: "all", label: "همه کاربران", filter: () => true },
+    ],
+    canEditRow: r => r.can_manage !== false,
+    canDeleteRow: r => r.can_manage !== false && (!currentUser || r.id !== currentUser.id),
     searchKeys: ["full_name", "username", "phone", "national_code", "access_level_label"],
     columns: [
       { label: "نام", cell: r => `<strong>${esc(r.full_name || "—")}</strong>${r.national_code ? `<div class="muted" style="font-size:11px">کد ملی: ${esc(r.national_code)}</div>` : ""}` },
@@ -1327,6 +1464,7 @@ function viewInstructors(host) {
 
   const cols = [
     { label: "نام مربی", cell: r => `<strong>${esc(r.full_name)}</strong>` },
+    { label: "نام کاربری (پنل مربی)", cell: r => r.username ? `<span dir="ltr" class="num">@${esc(r.username)}</span>` : `<span class="muted" style="font-size:12px">بدون حساب</span>` },
     { label: "نوع همکاری", cell: r => `<span class="badge ${r.employment_type === "official_moe" ? "badge--ok" : "badge--warn"}">${esc(r.employment_type_label || LABELS.employment_type[r.employment_type] || "مربی قراردادی")}</span>` },
     { label: "تخصص", cell: r => esc(r.specialty || "—") },
     { label: "تلفن", cell: r => `<span dir="ltr" class="num">${esc(r.phone || "—")}</span>` },
@@ -1350,7 +1488,7 @@ function viewInstructors(host) {
     addTitle: "مربی جدید",
     editTitle: "ویرایش مشخصات مربی",
 
-    searchKeys: ["full_name", "specialty", "phone", "employment_type_label"],
+    searchKeys: ["full_name", "username", "specialty", "phone", "employment_type_label"],
 
     columns: cols,
 
@@ -2305,11 +2443,104 @@ async function viewSms(host) {
 }
 
 /* — attendance — */
+function openInstructorRosterModal(course) {
+  const students = course.students || [];
+  openDialog({
+    title: `لیست دانش‌آموزان تاییدشده: ${course.title}`,
+    body: students.length
+      ? `<p class="muted" style="margin-bottom:10px;font-size:13px">فقط دانش‌آموزانی که ثبت‌نام حضوری آن‌ها توسط کانون انجام شده یا پرداخت آنلاین شهریه را تکمیل کرده‌اند در این فهرست نمایش داده می‌شوند.</p>` +
+        tableHTML([
+          { label: "#", cell: (_, i) => fa(i + 1) },
+          { label: "نام و نام خانوادگی", cell: r => `<strong>${esc(r.full_name)}</strong>` },
+          { label: "کد ملی", cell: r => `<span dir="ltr" class="num">${esc(r.national_code || "—")}</span>` },
+          { label: "شماره تماس والدین", cell: r => `<span dir="ltr" class="num">${esc(r.phone || "—")}</span>` },
+          { label: "پایه / مدرسه", cell: r => `${esc(r.grade || "—")}${r.school_name ? `<div class="muted" style="font-size:11px">${esc(r.school_name)}</div>` : ""}` },
+          { label: "آمار حضور", cell: r => `<span class="badge badge--ok">حاضر: ${fa(r.present_count)}</span> <span class="badge badge--warn">تأخیر: ${fa(r.late_count)}</span> <span class="badge badge--danger">غایب: ${fa(r.absent_count)}</span>` },
+        ], students)
+      : `<div class="empty">هنوز دانش‌آموز تاییدشده‌ای در این دوره ثبت‌نام نکرده است.</div>`,
+    foot: `<button class="btn btn--primary" id="goAttFromRoster" type="button">ثبت حضور و غیاب این دوره</button><button class="btn" data-cancel type="button">بستن</button>`,
+  });
+  dlg.querySelector("[data-cancel]").onclick = () => dlg.close();
+  const goBtn = $("#goAttFromRoster", dlg);
+  if (goBtn) {
+    goBtn.onclick = () => {
+      dlg.close();
+      window.__preferredAttendanceCourseId = course.id;
+      location.hash = "#/attendance";
+    };
+  }
+}
+
+async function viewInstructorCourses(host) {
+  const data = await api.instructorCourses();
+  const inst = data.instructor;
+  const sm = data.summary || {};
+  const courses = data.courses || [];
+
+  if (!inst) {
+    host.innerHTML = `<div class="card"><p class="form-error">${esc(data.message || "پروفایل مربی به این حساب متصل نیست.")}</p></div>`;
+    return;
+  }
+
+  host.innerHTML =
+    `<div class="card" style="margin-bottom:14px;background:#f8fafc">` +
+    `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">` +
+    `<div><h2 style="margin:0 0 4px">خوش آمدید، ${esc(inst.full_name)}</h2>` +
+    `<div class="muted" style="font-size:13px">${esc(inst.employment_type_label || "مربی کانون")}${inst.specialty ? ` · تخصص: ${esc(inst.specialty)}` : ""}</div></div>` +
+    `<a class="btn btn--primary" href="#/attendance">رفتن به ثبت حضور و غیاب</a>` +
+    `</div></div>` +
+    `<div class="grid kpis" style="margin-bottom:14px">` +
+    kpi("دوره‌های من", fa(sm.total_courses || 0), `${fa(sm.active_courses || 0)} دوره فعال`) +
+    kpi("دانش‌آموزان قطعی", fa(sm.total_students || 0), "تاییدشده / پرداخت‌شده") +
+    kpi("جلسات ثبت‌شده", fa(sm.total_sessions || 0), "مجموع جلسات حضور و غیاب") +
+    kpi("میانگین نرخ حضور", sm.attendance_rate == null ? "—" : `${fa(sm.attendance_rate)}٪`, "کل دوره‌های شما") +
+    `</div>` +
+    `<section class="card"><h2>فهرست دوره‌های شما</h2>` +
+    (courses.length
+      ? `<div class="table-wrap"><table><thead><tr>` +
+        `<th>عنوان دوره</th><th>دسته / شیوه</th><th>دانش‌آموزان قطعی</th><th>جلسات / نرخ حضور</th><th>وضعیت</th><th>عملیات</th>` +
+        `</tr></thead><tbody>` +
+        courses.map(c =>
+          `<tr>` +
+          `<td><strong>${esc(c.title)}</strong>${c.level ? `<div class="muted" style="font-size:11px">سطح: ${esc(c.level)}</div>` : ""}</td>` +
+          `<td>${esc(LABELS.category[c.category] || c.category)} · ${esc(LABELS.delivery_mode[c.delivery_mode] || c.delivery_mode)}</td>` +
+          `<td class="num"><strong>${fa(c.enrolled)}</strong> از ${fa(c.capacity)} نفر</td>` +
+          `<td class="num">${fa(c.sessions_held)} جلسه · ${c.attendance_rate == null ? "—" : fa(c.attendance_rate) + "٪"}</td>` +
+          `<td>${activeBadge(c)}</td>` +
+          `<td>` +
+          `<button class="btn btn--sm btn--primary" data-inst-att="${c.id}" type="button">ثبت حضور و غیاب</button> ` +
+          `<button class="btn btn--sm" data-inst-roster="${c.id}" type="button">لیست دانش‌آموزان (${fa(c.enrolled)})</button>` +
+          `</td></tr>`
+        ).join("") +
+        `</tbody></table></div>`
+      : `<div class="empty">در حال حاضر هیچ دوره‌ای به شما اختصاص داده نشده است.</div>`) +
+    `</section>`;
+
+  const courseMap = new Map(courses.map(c => [String(c.id), c]));
+  host.querySelectorAll("[data-inst-att]").forEach(btn => {
+    btn.onclick = () => {
+      window.__preferredAttendanceCourseId = Number(btn.dataset.instAtt);
+      location.hash = "#/attendance";
+    };
+  });
+  host.querySelectorAll("[data-inst-roster]").forEach(btn => {
+    btn.onclick = () => {
+      const c = courseMap.get(String(btn.dataset.instRoster));
+      if (c) openInstructorRosterModal(c);
+    };
+  });
+}
+
 async function viewAttendance(host) {
-  const allCourses = await api.list("courses");
+  const isInst = currentUser && currentUser.access_level === "instructor";
+  const allCourses = isInst
+    ? ((await api.instructorCourses()).courses || [])
+    : await api.list("courses");
   const courses = allCourses.filter(c => c.is_active || c.enrolled > 0);
   if (!courses.length) {
-    host.innerHTML = `<div class="card empty">ابتدا یک دوره فعال در بخش «مدیریت دوره‌ها» تعریف کنید.</div>`;
+    host.innerHTML = isInst
+      ? `<div class="card empty">در حال حاضر دوره‌ای به شما اختصاص داده نشده است تا حضور و غیاب آن را ثبت کنید.</div>`
+      : `<div class="card empty">ابتدا یک دوره فعال در بخش «مدیریت دوره‌ها» تعریف کنید.</div>`;
     return;
   }
 
@@ -2886,7 +3117,7 @@ async function route() {
     else a.removeAttribute("aria-current");
   });
   $("#pageTitle").textContent = v.title;
-  document.title = v.title + " | پنل مدیریت کانون فرهنگی و تربیتی";
+  document.title = v.title + (currentUser && currentUser.access_level === "instructor" ? " | پنل مربی کانون فرهنگی و تربیتی" : " | پنل مدیریت کانون فرهنگی و تربیتی");
   setMenu(false);
   view.innerHTML = `<div class="card muted">در حال بارگذاری…</div>`;
   const host = document.createElement("div");
@@ -2918,6 +3149,12 @@ function startApp(user) {
   $("#shell").hidden = false;
   const roleLabel = user.access_level_label || LABELS.access_level[user.access_level] || "";
   $("#whoami").textContent = (user.full_name || user.username) + (roleLabel ? ` (${roleLabel})` : "");
+  const brandText = sidebar ? sidebar.querySelector(".brand span:last-child") : null;
+  if (brandText) {
+    brandText.innerHTML = user.access_level === "instructor"
+      ? "پنل مربی<br>کانون فرهنگی و تربیتی مهدیه"
+      : "پنل مدیریت<br>کانون فرهنگی و تربیتی مهدیه";
+  }
   const demo = api.mode === "demo";
   $("#modeBadge").hidden = !demo;
   $("#demoNote").hidden = !demo;
